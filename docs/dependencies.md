@@ -6,35 +6,40 @@ This table lists what has been chosen so far. Check each licence against the exa
 
 | Component | Purpose | Version | Licence |
 | --- | --- | --- | --- |
-| FastAPI | Backend API | `TBD` | MIT |
+| FastAPI | Backend API | see `src/api/uv.lock` | MIT |
 | PostgreSQL | Database | 17 (target) | PostgreSQL License |
 | PostGIS | Spatial extension for PostgreSQL (D-18) | 3.7 | GPL-2.0-or-later |
 | SQLAlchemy | ORM | 2.0 (target) | MIT |
-| asyncpg | Asynchronous PostgreSQL driver | `TBD` | Apache-2.0 |
-| Alembic | Database migrations | `TBD` | MIT |
+| asyncpg | Asynchronous PostgreSQL driver | see `src/api/uv.lock` | Apache-2.0 |
+| Alembic | Database migrations | see `src/api/uv.lock` | MIT |
 | GeoAlchemy2 | PostGIS types for SQLAlchemy and Alembic | 0.21 | MIT |
 | python-ulid | Public identifiers | 4.1 | MIT |
 | argon2-cffi | Password hashing | 25.1 | MIT |
 | PyJWT | Access tokens | 2.15 | MIT |
 | APScheduler | Periodic collection and rule evaluation | 3.11 | MIT |
 | React | Frontend | 19 (target) | MIT |
-| TypeScript | Frontend language | `TBD` | Apache-2.0 |
-| Vite | Frontend build tool | `TBD` | MIT |
-| Vitest | Frontend unit tests | `TBD` | MIT |
-| Testing Library | Frontend component tests | `TBD` | MIT |
-| Playwright | Frontend end-to-end tests | `TBD` | Apache-2.0 |
-| pytest | Python tests | `TBD` | MIT |
-| pytest-asyncio | Async Python tests | `TBD` | Apache-2.0 |
-| pytest-cov | Python coverage | `TBD` | MIT |
-| pytest-xdist | Parallel Python tests | `TBD` | MIT |
-| ruff | Python linting | `TBD` | MIT |
+| TypeScript | Frontend language | see `src/front/pnpm-lock.yaml` | Apache-2.0 |
+| Vite | Frontend build tool | see `src/front/pnpm-lock.yaml` | MIT |
+| Vitest, @vitest/coverage-v8 | Frontend unit tests and their coverage | see `src/front/pnpm-lock.yaml` | MIT |
+| Testing Library (React, jest-dom) | Frontend component tests | see `src/front/pnpm-lock.yaml` | MIT |
+| Playwright | Frontend end-to-end tests | see `src/front/pnpm-lock.yaml` | Apache-2.0 |
+| pytest | Python tests | see `src/api/uv.lock` | MIT |
+| pytest-asyncio | Async Python tests | see `src/api/uv.lock` | Apache-2.0 |
+| pytest-cov | Python coverage | see `src/api/uv.lock` | MIT |
+| pytest-xdist | Parallel Python tests | see `src/api/uv.lock` | MIT |
+| ruff | Python linting and formatting | see `src/api/uv.lock` | MIT |
 | Uvicorn | ASGI server | see `src/api/uv.lock` | BSD-3-Clause |
 | Pydantic, pydantic-settings | Schemas and settings | see `src/api/uv.lock` | MIT |
 | httpx | HTTP client, API tests | see `src/api/uv.lock` | BSD-3-Clause |
 | Loguru | Logging | see `src/api/uv.lock` | MIT |
 | uv | Python package manager | `TBD` | Apache-2.0 or MIT |
+| DuckDB | Reads the Parquet files of the PRC Data Challenge 2024 during the historical import | see `src/api/uv.lock` | MIT |
+| greenlet | Lets SQLAlchemy run its asynchronous sessions in the tests | see `src/api/uv.lock` | MIT AND PSF-2.0 |
 | React Router | Frontend routing | see `src/front/pnpm-lock.yaml` | MIT |
-| ESLint, typescript-eslint | Frontend linting | see `src/front/pnpm-lock.yaml` | MIT |
+| React DOM, @vitejs/plugin-react | Rendering and Vite integration of React | see `src/front/pnpm-lock.yaml` | MIT |
+| fake-indexeddb | IndexedDB in the frontend unit tests, which run in jsdom | see `src/front/pnpm-lock.yaml` | Apache-2.0 |
+| ESLint, typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-react-refresh, globals | Frontend linting | see `src/front/pnpm-lock.yaml` | MIT |
+| @types/node, @types/react, @types/react-dom | TypeScript type definitions | see `src/front/pnpm-lock.yaml` | MIT |
 | jsdom | DOM for frontend unit tests | see `src/front/pnpm-lock.yaml` | MIT |
 | pnpm | Frontend package manager | 12 | MIT |
 | Nginx | Gateway and static file server | 1.27 | BSD-2-Clause |
