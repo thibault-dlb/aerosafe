@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -7,6 +8,10 @@ from services.collection.adsbfi_normalizer import AdsbFiNormalizer
 from services.collection.normalizer import NormalizationResult, StateVectorNormalizer
 from services.collection.opensky_client import OpenSkyClient
 from services.collection.profiles import BoundingBox, Circle, CoverageArea
+
+
+def _nothing() -> None:
+    """What a source that remembers nothing of an answer has to acknowledge."""
 
 
 @dataclass(frozen=True)
@@ -20,6 +25,9 @@ class SourceResponse:
     states: NormalizationResult
     received: int
     remaining_credits: int | None = None
+    # Called once the states are stored and committed. What a source remembers of an answer (the
+    # adsb.fi message counters) only counts from then: a failed storage leaves the source as it was.
+    acknowledge: Callable[[], None] = _nothing
 
 
 class LiveSource(Protocol):
@@ -81,4 +89,5 @@ class AdsbFiSource:
         return SourceResponse(
             states=self._normalizer.normalize(response.aircraft, response.now),
             received=len(response.aircraft),
+            acknowledge=self._normalizer.acknowledge,
         )

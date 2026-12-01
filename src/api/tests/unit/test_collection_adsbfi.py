@@ -1,8 +1,9 @@
 """The adsb.fi client, normaliser, source and settings, on synthetic answers only."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -19,8 +20,10 @@ from services.collection.adsbfi_client import (
     AircraftResponse,
 )
 from services.collection.adsbfi_normalizer import AdsbFiNormalizer
+from services.collection.collector import DataCollector
 from services.collection.errors import SourceRateLimited, SourceUnavailable
-from services.collection.profiles import BoundingBox, Circle, ProfileCode
+from services.collection.flight_grouper import FlightGrouper
+from services.collection.profiles import BoundingBox, Circle, CollectionProfile, ProfileCode
 from services.collection.sources import AdsbFiSource
 
 API_URL = "https://adsbfi.test/api"
@@ -127,6 +130,7 @@ class TestNormalizer:
     def test_an_aircraft_that_sent_nothing_new_is_left_out(self) -> None:
         normalizer = AdsbFiNormalizer()
         normalizer.normalize([aircraft(), aircraft(hex="4ca123")], NOW)
+        normalizer.acknowledge()
 
         result = normalizer.normalize(
             [aircraft(seen=5.2), aircraft(hex="4ca123", messages=1001)], NOW + 5
@@ -138,13 +142,24 @@ class TestNormalizer:
     def test_an_aircraft_back_after_an_absence_is_kept(self) -> None:
         normalizer = AdsbFiNormalizer()
         normalizer.normalize([aircraft()], NOW)
+        normalizer.acknowledge()
         normalizer.normalize([], NOW + 5)
+        normalizer.acknowledge()
 
         assert len(normalizer.normalize([aircraft()], NOW + 10).states) == 1
+
+    def test_the_counters_of_an_answer_that_was_not_acknowledged_are_not_remembered(self) -> None:
+        normalizer = AdsbFiNormalizer()
+        normalizer.normalize([aircraft()], NOW)
+
+        result = normalizer.normalize([aircraft()], NOW + 5)
+
+        assert (len(result.states), result.unchanged) == (1, 0)
 
     def test_an_aircraft_without_a_counter_is_always_kept(self) -> None:
         normalizer = AdsbFiNormalizer()
         normalizer.normalize([aircraft(messages=None)], NOW)
+        normalizer.acknowledge()
 
         assert len(normalizer.normalize([aircraft(messages=None)], NOW + 5).states) == 1
 
@@ -285,6 +300,78 @@ class TestSource:
 
         with pytest.raises(TypeError):
             await source.fetch(BoundingBox(48.0, 49.3, 1.4, 3.6))
+
+
+class RecordingStore:
+    """Fails the first `failures` times it is asked to save, and keeps what it saved."""
+
+    failures = 0
+    saved: list[list[str]] = []
+
+    def __init__(self, _session: Any, _grouper: FlightGrouper, _mode: DataMode) -> None:
+        pass
+
+    async def save(self, states: list[Any]) -> int:
+        if RecordingStore.failures > 0:
+            RecordingStore.failures -= 1
+            raise RuntimeError("the database is down")
+        RecordingStore.saved.append([state.icao24 for state in states])
+        return len(states)
+
+    async def close_stale_flights(self, _now: datetime) -> int:
+        return 0
+
+
+class TestCollectorMemory:
+    """The message counters of an answer only count once the answer is stored."""
+
+    PROFILE = CollectionProfile(ProfileCode.ADSBFI_250NM, CIRCLE, 5)
+    STARTED = datetime(2026, 11, 9, 12, tzinfo=UTC)
+
+    def collector(self, *answers: httpx.Response) -> DataCollector:
+        RecordingStore.failures = 0
+        RecordingStore.saved = []
+        return DataCollector(
+            AdsbFiSource(client_on(Answers(*answers))),
+            self.PROFILE,
+            FlightGrouper(timedelta(minutes=30)),
+            store_factory=RecordingStore,  # type: ignore[arg-type]
+        )
+
+    async def test_an_aircraft_that_sent_nothing_new_is_not_stored_again_once_it_was_stored(
+        self,
+    ) -> None:
+        collector = self.collector(answer(aircraft()), answer(aircraft()))
+
+        await collector.run(AsyncMock(), self.STARTED)
+        await collector.run(AsyncMock(), self.STARTED)
+
+        assert RecordingStore.saved == [["3c6444"], []]
+
+    async def test_an_aircraft_of_an_answer_that_could_not_be_stored_is_stored_with_the_next(
+        self,
+    ) -> None:
+        collector = self.collector(answer(aircraft()), answer(aircraft()))
+        RecordingStore.failures = 1
+
+        with pytest.raises(RuntimeError):
+            await collector.run(AsyncMock(), self.STARTED)
+        await collector.run(AsyncMock(), self.STARTED)
+
+        # Without the acknowledgement the second answer would have been compared with the first,
+        # found unchanged, and the aircraft would never have been stored.
+        assert RecordingStore.saved == [["3c6444"]]
+
+    async def test_an_answer_whose_commit_fails_is_not_acknowledged_either(self) -> None:
+        collector = self.collector(answer(aircraft()), answer(aircraft()))
+        session = AsyncMock()
+        session.commit.side_effect = RuntimeError("the commit failed")
+
+        with pytest.raises(RuntimeError):
+            await collector.run(session, self.STARTED)
+        await collector.run(AsyncMock(), self.STARTED)
+
+        assert RecordingStore.saved == [["3c6444"], ["3c6444"]]
 
 
 class TestSettings:
