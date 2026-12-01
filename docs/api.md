@@ -316,11 +316,11 @@ Configuration, in `.env`:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `COLLECTION_OPENSKY_ENABLED` | `false` | Whether this instance collects OpenSky. Only one instance collects with the group account at a time |
+| `COLLECTION_OPENSKY_ENABLED` | `false` | Whether this instance collects OpenSky. Only one instance should collect with a given OpenSky account at a time |
 | `COLLECTION_PROFILE` | `ILE_DE_FRANCE` | OpenSky profile: `ILE_DE_FRANCE` (every 30 s) or `FRANCE` (every 120 s), see [architecture](architecture.md#data-source) |
 | `COLLECTION_FLIGHT_GAP_MINUTES` | `30` | Maximum gap between two observations of the same flight, for both sources (D-06) |
 | `COLLECTION_BBOX_ILE_DE_FRANCE`, `COLLECTION_BBOX_FRANCE` | see [OpenSky Network](opensky.md#collection) | OpenSky areas, as `lat_min,lat_max,lon_min,lon_max` |
-| `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET` | empty | OAuth2 API client of the group account; empty means anonymous access |
+| `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET` | empty | OAuth2 API client of your own OpenSky account; empty means anonymous access |
 | `COLLECTION_ADSBFI_ENABLED` | `false` | Whether this instance collects adsb.fi. adsb.fi needs no account |
 | `ADSBFI_CENTER`, `ADSBFI_RADIUS_NM` | `48.65,2.5`, `250` | Circle collected from adsb.fi: its centre (`lat,lon`, the middle of the Île-de-France box) and its radius in nautical miles, 250 at most |
 | `ADSBFI_PERIOD_SECONDS` | `5` | Period of the adsb.fi collection, 2 s at least (one request per second at most) |

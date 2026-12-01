@@ -21,7 +21,8 @@ class OpenSkySettings(CustomBaseSettings):
     simply waits after its 429.
     """
 
-    # Off by default: only one instance may collect with the group account at a time.
+    # Off by default: an OpenSky account has a daily credit budget, so only one instance should
+    # collect with a given account at a time.
     COLLECTION_OPENSKY_ENABLED: bool = False
     # The former name of COLLECTION_OPENSKY_ENABLED. It is still read: the settings ignore the
     # names they do not know, so an instance upgraded with it set to true would stop collecting
@@ -88,7 +89,7 @@ class OpenSkySettings(CustomBaseSettings):
 
     @model_validator(mode="after")
     def _check_quota(self) -> "OpenSkySettings":
-        # The guard protects the group account: a profile must always fit its daily credits.
+        # The guard protects the account: a profile must always fit its daily credits.
         profile = self.profile
         if profile.credits_per_day > ACCOUNT_DAILY_CREDITS:
             raise ValueError(
