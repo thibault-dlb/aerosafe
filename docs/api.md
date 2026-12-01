@@ -90,7 +90,7 @@ Work package `feat/aircraft-lookup` (BF-04 to BF-07, UC-01). Every endpoint need
 | `GET /aircraft/{aircraft_id}/observations` | Observation history | 200, oldest first; 404; 422 |
 | `GET /aircraft/{aircraft_id}/flights` | Flights of the aircraft | 200, most recent first; 404 |
 
-`GET /aircraft/preview?source=opensky|adsbfi` (default `adsbfi`) is for a dashboard whose instance does not collect the source: the API reads the aircraft of the area of the source on demand (the same area, client and account as the collection), and keeps the answer for one period of the source, whoever asks, so many open dashboards cost one request. Nothing is written to the database: the aircraft have no flight, no history and no alert, and their `id` is their ICAO24 address, so the other aircraft endpoints do not know them.
+`GET /aircraft/preview?source=opensky|adsbfi` (default `adsbfi`) is for a dashboard whose instance does not collect the source: the API reads the aircraft of the area of the source on demand (the same area, client and account as the collection), and keeps the answer for one period of the source, whoever asks, so many open dashboards cost one request. Nothing is written to the database: the aircraft have no flight, no history and no alert, and their `id` is their ICAO24 address, so the other aircraft endpoints do not know them. The web client keeps what this endpoint gives in the browser (IndexedDB) and serves its aircraft pages from that for a source that is not collected (see the user guide).
 
 Query parameters of `GET /aircraft`. Every criterion is optional and they are combined (AND). Results are sorted by ICAO24 address.
 
