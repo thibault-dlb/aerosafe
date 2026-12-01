@@ -10,9 +10,9 @@ Access to the application requires authentication. Each account has one role, Us
 
 1. Open the application. Only the home page is public: any other address takes you to the log in screen, and brings you back to the page you asked for once you are logged in.
 2. To create an account, choose **Inscription** (or **Sign up**), give an e-mail address and a password of 12 characters at least, and confirm. The gauge under the password shows how far you are from the 12 characters. You are logged in at once and the account has the User role.
-3. To log in, choose **Connexion** (or **Log in**), give your e-mail address and your password, and confirm. After five failed attempts in a row the account is locked for 15 minutes.
+3. To log in, choose **Connexion** (or **Log in**), give your e-mail address and your password, and confirm. After five failed attempts in a row the account is locked for 15 minutes, and an address that fails 50 times, whatever the accounts it tries, is blocked for as long.
 4. The session stays open when you reload the page. To close it, use **Se déconnecter** (or **Log out**) in the bar.
-5. A Supervisor can create your account instead of you: they give you a provisional password. Log in with it as usual. The page that follows, **Choisissez votre mot de passe** (*Choose your password*), is the only one that opens until you have chosen your own password (12 characters at least, different from the provisional one): nothing else in the application works before.
+5. A Supervisor can create your account instead of you: they give you a provisional password. Log in with it as usual. The page that follows, **Choisissez votre mot de passe** (*Choose your password*), is the only one that opens until you have chosen your own password (12 characters at least, different from the provisional one): nothing else in the application works before. The default administrator account of a new installation is in the same case: its first log in asks for a new password.
 
 The Supervisor pages (alerts, rules, accounts) show an "access restricted" page to a User.
 

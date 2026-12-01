@@ -12,7 +12,10 @@ The UML diagrams, including the component diagram of the flows between component
 | Gateway | Single entry point: serves the web interface and routes `/api` to the API | Nginx |
 | Web interface | Lookup, analysis and supervision | React, TypeScript, Leaflet used directly (D-01) |
 | API | Exposes business services and data | Python, FastAPI |
-| Database | Stores aircraft, observations and alerts | PostgreSQL |
+| Database | Stores aircraft, observations, flights and alerts; positions are PostGIS points | PostgreSQL, PostGIS |
+| Collection | Reads each live source on a schedule, cleans it, stores it and closes the finished flights; one scheduler job per source, off by default | Python, APScheduler |
+| Live preview | Reads a live source on demand when its collection is off, stores nothing and shares one answer between all the callers | Python, FastAPI |
+| Traffic store of the browser | Keeps, for two hours, the reports of the sources that are not collected, so the aircraft pages and the altitude profile work without a history in the database | IndexedDB, with the memory of the page as a fallback |
 | Business rules engine | Evaluates rules R1 to R5 and generates alerts | Python |
 | AI module (optional) | Anomaly detection and anomaly score | Python machine learning library, `TBD` |
 
@@ -25,6 +28,8 @@ Decided on 2026-11-03 (D-10), following the Marine Nationale standard.
 ├── docker-compose.yaml        Starts the whole application
 ├── .env.example               Template of the environment file (.env is never committed)
 ├── docs/                      Documentation
+├── scripts/                   Import of the historical dataset and the base map (PowerShell, Python)
+├── run_tests.ps1, run_tests.sh  Python test runner
 └── src/
     ├── api/                   Backend (Python, FastAPI)
     │   ├── main.py            Application factory and entry point
@@ -34,7 +39,8 @@ Decided on 2026-11-03 (D-10), following the Marine Nationale standard.
     │   ├── models/            SQLAlchemy models
     │   ├── schemas/           Pydantic schemas of the API
     │   ├── routes/            Routers; `v1/` holds the versioned endpoints
-    │   ├── services/          Business logic (rules engine, data collection)
+    │   ├── services/          Business logic, one package per domain (aircraft, alerts, auth, collection,
+    │   │                      dashboard, flights, historical, preview, replay, rules, users)
     │   ├── database/          Alembic migrations
     │   ├── docker/            Container support files (database initialisation)
     │   └── tests/             pytest tests (`unit/`, `api/`, `integration/`)
@@ -43,10 +49,11 @@ Decided on 2026-11-03 (D-10), following the Marine Nationale standard.
     │   │   ├── components/    Reusable components
     │   │   ├── config/        Runtime configuration
     │   │   ├── hooks/         React hooks
+    │   │   ├── i18n/          French and English texts
     │   │   ├── models/        Classes modelling the data
     │   │   ├── pages/         One folder or file per page
     │   │   ├── providers/     React context providers
-    │   │   ├── services/      API client and other services
+    │   │   ├── services/      API client, the traffic recorder and its stores, and other services
     │   │   └── test/          Test setup
     │   └── e2e/               Playwright end-to-end tests
     └── nginx/                 Gateway configuration
@@ -57,6 +64,7 @@ Unit tests of the frontend sit next to the code they test (`*.test.ts`, `*.test.
 ## Stated flows
 
 - Live data is retrieved from two sources in parallel, normalised and stored in PostgreSQL: the OpenSky Network, with two collection profiles switched by configuration (Île-de-France every 30 s, metropolitan France every 120 s), and the adsb.fi open data API, every 5 s over 250 NM around Paris (D-23). See [data source](#data-source) and [data sources](data-sources.md).
+- A live source whose collection is off is not stored: the API reads it on demand (live preview) for the dashboard, and the browser records what it receives in IndexedDB for two hours. The aircraft pages and the altitude profile read that record for a source that is not collected, and the database for one that is.
 - The rules engine periodically evaluates the rules on the collected data.
 - Generated alerts are stored in the database and shown on the dashboard.
 

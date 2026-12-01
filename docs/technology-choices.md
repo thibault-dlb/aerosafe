@@ -139,6 +139,21 @@ The dashboard draws every aircraft of the area (up to 2 000) and moves them smoo
 
 **Licence point (settled):** the team chose Leaflet "with react-leaflet" on 2026-11-03. Leaflet is BSD-2-Clause, but `react-leaflet` 5.0.0 and `@react-leaflet/core` 3.0.0 are published under the Hippocratic License 2.1. That is an ethical-source licence: it is not an OSI-approved open-source licence and it restricts some uses. The specifications ask for an open-source mapping library and for libraries that allow redistribution of the source code (§IV.2, §VII.3). Decision: use Leaflet directly, wrapped in one TypeScript class (for example a map service that draws markers and trajectories) called from a small React component. This also fits the rule that everything outside components uses classes. Record the final choice and its licence in [dependencies](dependencies.md).
 
+## Browser storage of the recorded traffic: IndexedDB
+
+Decided on 2026-12-01. When the collection of a live source is off, the server stores nothing (see the [user guide](user-guide.md#dashboard)), yet the dashboard needs the recent reports of an aircraft to draw the altitude profile of a followed aircraft, and the aircraft pages have no database record to read. The browser therefore records every report it receives for such a source.
+
+| Choice | Reason |
+| --- | --- |
+| IndexedDB, not `localStorage` | `localStorage` holds a few megabytes of strings and blocks the page while it is read. Two hours of adsb.fi traffic is about 120 MB (250 MB at its busiest, OpenSky adds 10 to 25 MB): only IndexedDB holds that, asynchronously, and every current browser has it |
+| One store of reports keyed by source, aircraft and time, and one of aircraft | Writing the same report twice changes nothing, a range read gives the reports of one aircraft in order, and a cursor deletes what is older than two hours |
+| Full precision | The reports are kept as the source gives them, with no rounding or thinning, because the altitude profile and the flights are rebuilt from them |
+| Two hours | Long enough for the profile and the flights of the session, short enough to keep the size bounded; what is older is deleted every five minutes |
+| Memory of the page as a fallback | A private window can refuse IndexedDB or fail to open it: the last 20 minutes are kept in memory instead. A full disk is not such a failure: the reports stay where they are and everything older than one hour is deleted to make room |
+| Nothing leaves the device | The record belongs to one browser, on one device: the server never receives it, and each browser has its own, with gaps while no page is open |
+
+The record is private to the person who logged in and is not an alternative to the collection: enabling `COLLECTION_*_ENABLED` brings the history of the database back, and the browser stops recording that source.
+
 ## CI/CD tool: GitHub Actions
 
 Same scale and weights as above.
