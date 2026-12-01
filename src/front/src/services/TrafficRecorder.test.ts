@@ -166,6 +166,34 @@ describe("TrafficRecorder", () => {
     instance.stop();
   });
 
+  it("does not run two loops when it is stopped and started again while a reading is on its way", async () => {
+    const { instance, preview, store } = recorder();
+    // The two readings of the first start hang until they are released, and show another aircraft.
+    const releases: (() => void)[] = [];
+    preview.mockImplementationOnce(() => new Promise<Aircraft[]>((resolve) => releases.push(() => resolve([heard("aaaaaa", Date.now())]))));
+    preview.mockImplementationOnce(() => new Promise<Aircraft[]>((resolve) => releases.push(() => resolve([heard("aaaaaa", Date.now())]))));
+    instance.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    // A new login: what React does on a mount in development, and a logout then a login in production.
+    instance.stop();
+    instance.start();
+    await vi.advanceTimersByTimeAsync(0);
+    releases.forEach((release) => release());
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    const readings = (source: string) => preview.mock.calls.filter(([asked]) => asked === source).length;
+    // One hung reading and one loop per source for the second start: adsb.fi every 5 s, OpenSky every 30 s.
+    expect(readings("adsbfi")).toBe(1 + 1 + 6);
+    expect(readings("opensky")).toBe(1 + 1 + 1);
+    // What the stopped loops read late is not recorded.
+    expect(await store.observations("adsbfi", "aaaaaa")).toEqual([]);
+    expect(await store.observations("opensky", "aaaaaa")).toEqual([]);
+    instance.stop();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(readings("adsbfi")).toBe(8);
+  });
+
   it("writes nothing when it is stopped while a reading is on its way", async () => {
     const { instance, store, preview } = recorder();
     let release: (value: Aircraft[]) => void = () => undefined;

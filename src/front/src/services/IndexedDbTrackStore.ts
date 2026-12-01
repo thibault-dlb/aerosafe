@@ -1,5 +1,6 @@
 import { Aircraft, type Observation } from "@/models/Aircraft";
 import type { LiveSource } from "@/services/CollectionService";
+import { IdbTransactions } from "@/services/IdbTransactions";
 import { type TrackPeriod, type TrackReport, TrackStore } from "@/services/TrackStore";
 
 const POINTS = "points";
@@ -94,7 +95,7 @@ export class IndexedDbTrackStore extends TrackStore {
     const known = transaction.objectStore(AIRCRAFT);
     for (const report of reports) points.put({ source, ...report } satisfies StoredReport);
     for (const item of aircraft) known.put(IndexedDbTrackStore.stored(source, item, seenAt));
-    await IndexedDbTrackStore.finished(transaction);
+    await IdbTransactions.finished(transaction);
   }
 
   protected async remove(before: number): Promise<void> {
@@ -112,7 +113,7 @@ export class IndexedDbTrackStore extends TrackStore {
         cursor.continue();
       };
     }
-    await IndexedDbTrackStore.finished(transaction);
+    await IdbTransactions.finished(transaction);
   }
 
   private open(): Promise<IDBDatabase> {
@@ -138,14 +139,6 @@ export class IndexedDbTrackStore extends TrackStore {
     return new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
-    });
-  }
-
-  private static finished(transaction: IDBTransaction): Promise<void> {
-    return new Promise((resolve, reject) => {
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error);
     });
   }
 

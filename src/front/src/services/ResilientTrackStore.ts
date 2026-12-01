@@ -25,7 +25,8 @@ export class ResilientTrackStore extends TrackStore {
 
   /** Whether a failure is the disk being full, which the fallback would not cure. */
   static isFull(failure: unknown): boolean {
-    return failure instanceof Error && failure.name === "QuotaExceededError";
+    // By name, not by class: a DOMException is not an Error in every environment.
+    return typeof failure === "object" && failure !== null && (failure as { name?: unknown }).name === "QuotaExceededError";
   }
 
   observations(source: LiveSource, icao24: string, period?: TrackPeriod): Promise<Observation[]> {
