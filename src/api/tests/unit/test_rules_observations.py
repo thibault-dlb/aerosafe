@@ -44,8 +44,12 @@ def test_recent_query_takes_the_latest_point_and_one_ten_seconds_back() -> None:
     query = SnapshotReader(AsyncMock()).recent_query(NOW).compile(dialect=postgresql.dialect())
     sql = str(query)
 
-    assert "row_number() OVER (PARTITION BY" in sql
+    # The window of a live source is long: its latest point is found aircraft by aircraft in the
+    # index, never by ranking every observation of the window.
+    assert "row_number()" not in sql
+    assert "JOIN LATERAL" in sql
     assert "LEFT OUTER JOIN LATERAL" in sql
+    assert 'ORDER BY "OBSERVATION"."DT_DERNIER_CONTACT" DESC' in sql
     assert '"OBSERVATION"."ID_VOL" = latest."ID_VOL"' in sql
     assert '"OBSERVATION"."DT_DERNIER_CONTACT" <= latest."DT_DERNIER_CONTACT" -' in sql
     assert "deleted_at IS NULL" in sql

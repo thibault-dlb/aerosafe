@@ -72,8 +72,10 @@ class TestRecentQuery:
         live = str(compiled(SnapshotReader(AsyncMock()).recent_query(NOW)))
         replay = str(compiled(SnapshotReader(AsyncMock()).recent_query(NOW, DataMode.REPLAY)))
 
-        assert "aircraft_rank = " in live
-        assert "aircraft_rank = " not in replay
+        assert "aircraft_rank" not in live
+        assert "aircraft_rank" in replay
+        assert "row_number()" not in live
+        assert "row_number()" in replay
 
     @pytest.mark.parametrize(
         ("mode", "code"), [(DataMode.OPENSKY, "DIRECT"), (DataMode.REPLAY, "REJEU")]
