@@ -25,9 +25,12 @@ export async function emptyData(page: Page) {
   await page.route("**/api/v1/aircraft**", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/v1/alerts**", (route) => route.fulfill({ json: { items: [], total: 0 } }));
   await page.route("**/api/v1/rules**", (route) => route.fulfill({ json: [] }));
-  await page.route("**/api/v1/dashboard**", (route) =>
-    route.fulfill({ json: new URL(route.request().url()).pathname.endsWith("/statistics") ? EMPTY_STATISTICS : EMPTY_DASHBOARD }),
-  );
+  await page.route("**/api/v1/dashboard**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    // Three routes: the statistics, the collection alone (is a source collected?) and the dashboard.
+    if (path.endsWith("/statistics")) return route.fulfill({ json: EMPTY_STATISTICS });
+    return route.fulfill({ json: path.endsWith("/collection") ? EMPTY_DASHBOARD.collection : EMPTY_DASHBOARD });
+  });
 }
 
 const EMPTY_DASHBOARD = {
