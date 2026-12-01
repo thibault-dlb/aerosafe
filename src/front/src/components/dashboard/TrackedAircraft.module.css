@@ -149,11 +149,6 @@
   cursor: pointer;
 }
 
-.foot button:disabled {
-  cursor: progress;
-  opacity: 0.6;
-}
-
 .foot button[aria-pressed="true"] {
   color: var(--color-primary);
   border-color: var(--color-primary);

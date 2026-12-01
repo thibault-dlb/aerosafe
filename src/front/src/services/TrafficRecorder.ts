@@ -53,7 +53,7 @@ export class TrafficRecorder {
   /** The recorder of the application: the real API, and the store of the page. */
   static create(): TrafficRecorder {
     const aircraft = new AircraftService();
-    return new TrafficRecorder({ preview: (source) => aircraft.preview(source) }, new CollectionState(), TrackStores.shared());
+    return new TrafficRecorder({ preview: (source) => aircraft.preview(source) }, CollectionState.shared(), TrackStores.shared());
   }
 
   start(): void {

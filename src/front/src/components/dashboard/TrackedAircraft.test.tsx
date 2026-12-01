@@ -126,14 +126,4 @@ describe("TrackedAircraft", () => {
     const foot = screen.getByRole("button", { name: "Ouvrir la fiche" }).parentElement;
     expect(foot).toContainElement(screen.getByRole("button", { name: "Suivi" }));
   });
-
-  it("makes the button of the record wait while the record is being looked up", () => {
-    const props = card({ opening: true });
-
-    const open = screen.getByRole("button", { name: "Ouvrir la fiche" });
-    expect(open).toBeDisabled();
-    fireEvent.click(open);
-
-    expect(props.onOpen).not.toHaveBeenCalled();
-  });
 });

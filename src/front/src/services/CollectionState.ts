@@ -14,12 +14,20 @@ interface Read {
 export class CollectionState {
   static readonly TTL_MS = 60_000;
 
+  private static instance: CollectionState | null = null;
+
   private readonly reads = new Map<LiveSource, Read>();
 
   constructor(
     private readonly client: ApiClient = new ApiClient(),
     private readonly clock: () => number = Date.now,
   ) {}
+
+  /** The one reader of the page, so the recorder and the pages share what it has read. */
+  static shared(): CollectionState {
+    CollectionState.instance ??= new CollectionState();
+    return CollectionState.instance;
+  }
 
   /** The state of the collection of `source`, as the dashboard shows it. */
   of(source: LiveSource): Promise<CollectionSummary> {

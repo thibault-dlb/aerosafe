@@ -36,8 +36,8 @@ export interface ObservationPeriod {
  */
 export class AircraftService {
   constructor(
-    private readonly client: ApiClient = new ApiClient(),
-    private readonly modes: DataModeService = new DataModeService(),
+    protected readonly client: ApiClient = new ApiClient(),
+    protected readonly modes: DataModeService = new DataModeService(),
   ) {}
 
   static searchQuery(search: AircraftSearch): string {

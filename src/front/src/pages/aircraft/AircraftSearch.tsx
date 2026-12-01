@@ -12,7 +12,8 @@ import { usePreferences } from "@/hooks/usePreferences";
 import type { TranslationKey } from "@/i18n/fr";
 import type { Aircraft } from "@/models/Aircraft";
 import { AircraftQuery } from "@/services/AircraftQuery";
-import { type Area, AircraftService } from "@/services/AircraftService";
+import type { AircraftService, Area } from "@/services/AircraftService";
+import { ArchivedAircraftService } from "@/services/ArchivedAircraftService";
 import { Formatter } from "@/services/Formatter";
 import type { MapPosition } from "@/services/MapService";
 
@@ -32,7 +33,7 @@ export interface AircraftSearchProps {
 /** UC-01: search aircraft by address, registration or airline, and by an area drawn on the map. */
 export default function AircraftSearch({ service }: AircraftSearchProps) {
   const { t, units } = usePreferences();
-  const api = useMemo(() => service ?? new AircraftService(), [service]);
+  const api = useMemo(() => service ?? new ArchivedAircraftService(), [service]);
   const [text, setText] = useState("");
   const [area, setArea] = useState<Area | null>(null);
   const [drawing, setDrawing] = useState(false);

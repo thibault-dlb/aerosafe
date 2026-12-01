@@ -29,8 +29,6 @@ export interface TrackedAircraftProps {
   onClose: () => void;
   /** Opens the record of the aircraft in the aircraft page. */
   onOpen: () => void;
-  /** While true the record is being looked up, and the button waits. */
-  opening?: boolean;
 }
 
 /**
@@ -47,7 +45,6 @@ export default function TrackedAircraft({
   onFollow,
   onClose,
   onOpen,
-  opening = false,
 }: TrackedAircraftProps) {
   const { t, units } = usePreferences();
   const [snapshot, setSnapshot] = useState<TrackedSnapshot | null>(() => describe(aircraft.id));
@@ -126,7 +123,7 @@ export default function TrackedAircraft({
         )}
       </div>
       <footer className={styles.foot}>
-        <button type="button" onClick={onOpen} disabled={opening}>
+        <button type="button" onClick={onOpen}>
           {t("dashboard.track.open")}
         </button>
         <button type="button" aria-pressed={following} onClick={() => onFollow(!following)}>

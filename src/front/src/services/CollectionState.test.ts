@@ -60,6 +60,10 @@ describe("CollectionState", () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
+  it("shares one reader between the recorder and the pages", () => {
+    expect(CollectionState.shared()).toBe(CollectionState.shared());
+  });
+
   it("does not keep a failed reading", async () => {
     const get = vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue(dashboard(true));
     const { collection } = state(get);

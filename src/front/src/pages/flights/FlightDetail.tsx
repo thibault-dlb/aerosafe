@@ -14,7 +14,8 @@ import { usePreferences } from "@/hooks/usePreferences";
 import type { TranslationKey } from "@/i18n/fr";
 import type { Observation } from "@/models/Aircraft";
 import type { FlightDetail as Flight } from "@/models/Flight";
-import { AircraftService } from "@/services/AircraftService";
+import type { AircraftService } from "@/services/AircraftService";
+import { ArchivedAircraftService } from "@/services/ArchivedAircraftService";
 import { Formatter } from "@/services/Formatter";
 import type { MapPosition } from "@/services/MapService";
 import type { UnitSystem } from "@/services/UnitService";
@@ -58,7 +59,7 @@ export interface FlightDetailProps {
 export default function FlightDetail({ service }: FlightDetailProps) {
   const { t, units } = usePreferences();
   const { flightId = "" } = useParams();
-  const api = useMemo(() => service ?? new AircraftService(), [service]);
+  const api = useMemo(() => service ?? new ArchivedAircraftService(), [service]);
   const [flight, setFlight] = useState<Flight | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
 
