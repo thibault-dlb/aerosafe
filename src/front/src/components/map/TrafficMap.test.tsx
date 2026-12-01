@@ -1,8 +1,10 @@
 import { render } from "@testing-library/react";
+import L from "leaflet";
 import { createRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TrafficAircraft } from "@/models/Traffic";
+import { BasemapLayer } from "@/services/BasemapLayer";
 
 import TrafficMap, { type TrafficMapHandle } from "./TrafficMap";
 
@@ -77,6 +79,77 @@ describe("TrafficMap", () => {
     rerender(<TrafficMap {...props} aircraft={[]} trail={[{ at: NOW, lat: 48.8, lon: 2.3, altitude: 9000 }]} zone="outline" trackedId={null} />);
 
     expect(container.firstElementChild).toBe(holder);
+  });
+
+  describe("the framing of the area", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("frames the area once when it appears", () => {
+      const fit = vi.spyOn(L.Map.prototype, "fitBounds");
+
+      map();
+
+      expect(fit).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the zoom of the user when a refresh gives the same area in new objects", () => {
+      const { rerender, props, handle } = map();
+      handle.current?.zoomBy(2);
+      const fit = vi.spyOn(L.Map.prototype, "fitBounds");
+      const setView = vi.spyOn(L.Map.prototype, "setView");
+
+      // What the dashboard does on each refresh: the API answers, and the area is built again.
+      for (let refresh = 0; refresh < 3; refresh++) {
+        rerender(<TrafficMap {...props} bounds={{ ...BOUNDS }} zone={{ ...BOUNDS }} />);
+      }
+
+      expect(fit).not.toHaveBeenCalled();
+      expect(setView).not.toHaveBeenCalled();
+    });
+
+    it("keeps the zoom of the user when a refresh gives the same circle in a new object", () => {
+      const circle = { latitude: 48.65, longitude: 2.5, radiusKm: 463 };
+      const { rerender, props } = map({ zone: circle });
+      const fit = vi.spyOn(L.Map.prototype, "fitBounds");
+
+      rerender(<TrafficMap {...props} zone={{ ...circle }} />);
+
+      expect(fit).not.toHaveBeenCalled();
+    });
+
+    it("frames the new area when the area really changes", () => {
+      const { rerender, props } = map();
+      const fit = vi.spyOn(L.Map.prototype, "fitBounds");
+      const wider = { south: 40.3, west: -6.6, north: 52.1, east: 11 };
+
+      rerender(<TrafficMap {...props} bounds={wider} zone="outline" />);
+      rerender(<TrafficMap {...props} bounds={{ ...wider }} zone="outline" />);
+
+      expect(fit).toHaveBeenCalledTimes(1);
+    });
+
+    it("draws the new zone when the zone changes and leaves the view alone", () => {
+      const circle = { latitude: 48.65, longitude: 2.5, radiusKm: 463 };
+      const { rerender, props } = map();
+      const fit = vi.spyOn(L.Map.prototype, "fitBounds");
+      const draw = vi.spyOn(BasemapLayer.prototype, "setZone");
+
+      rerender(<TrafficMap {...props} zone={circle} />);
+
+      expect(draw).toHaveBeenCalledWith(circle);
+      expect(fit).not.toHaveBeenCalled();
+    });
+
+    it("frames the whole area again when the user asks to recentre", () => {
+      const { handle } = map();
+      const fit = vi.spyOn(L.Map.prototype, "fitBounds");
+
+      handle.current?.recenter();
+
+      expect(fit).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("removes its canvases when it is unmounted", () => {

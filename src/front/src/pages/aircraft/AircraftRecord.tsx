@@ -18,7 +18,8 @@ import type { TranslationKey } from "@/i18n/fr";
 import type { Aircraft, Observation } from "@/models/Aircraft";
 import { CriticalityRank, type Criticality } from "@/models/Alert";
 import type { Flight } from "@/models/Flight";
-import { AircraftService } from "@/services/AircraftService";
+import type { AircraftService } from "@/services/AircraftService";
+import { ArchivedAircraftService } from "@/services/ArchivedAircraftService";
 import { AlertService } from "@/services/AlertService";
 import { Formatter } from "@/services/Formatter";
 
@@ -45,7 +46,7 @@ export default function AircraftRecord({ service, alertService }: AircraftRecord
   const { t, units } = usePreferences();
   const { user } = useAuth();
   const { aircraftId = "" } = useParams();
-  const api = useMemo(() => service ?? new AircraftService(), [service]);
+  const api = useMemo(() => service ?? new ArchivedAircraftService(), [service]);
   const alertsApi = useMemo(() => alertService ?? new AlertService(), [alertService]);
   const supervisor = user?.isSupervisor === true;
   const [data, setData] = useState<RecordData | null>(null);

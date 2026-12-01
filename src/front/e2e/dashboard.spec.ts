@@ -90,7 +90,8 @@ test("a Supervisor sees the figures, the chart and the collection, and can act",
   await openSession(page, "SUPERVISOR");
   await mockDashboard(page);
   let paused = false;
-  await page.route("**/api/v1/collection/pause", (route) => {
+  await page.route("**/api/v1/collection/pause?source=adsbfi", (route) => {
+    // adsb.fi is the source shown by default: the pause is for its collection.
     paused = true;
     return route.fulfill({ json: {} });
   });
@@ -152,7 +153,7 @@ test("the map is drawn without any tile, and an aircraft is followed from the se
   await expect(card.getByRole("heading", { name: "F-GKXA" })).toBeVisible();
   await expect(card.getByText("R1")).toBeVisible();
   await expect(card.getByRole("img", { name: /Profil d'altitude du vol : 4 points/ })).toBeVisible();
-  await expect(card.getByRole("link", { name: "Ouvrir la fiche" })).toHaveAttribute("href", "/aircraft/01E2EAIRCRAFT");
+  await expect(card.getByRole("button", { name: "Ouvrir la fiche" })).toBeEnabled();
 
   await page.getByRole("button", { name: "Recentrer sur la zone" }).click();
   await card.getByRole("button", { name: "Ne plus suivre" }).click();

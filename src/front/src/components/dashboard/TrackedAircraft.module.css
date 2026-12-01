@@ -134,13 +134,10 @@
 .foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
+  gap: var(--space-2);
   padding: var(--space-3);
   font-size: var(--text-xs);
-}
-
-.foot a {
-  color: var(--color-link);
 }
 
 .foot button {
