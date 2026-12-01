@@ -4,3 +4,32 @@ CLAUDE.local.md
 .env
 .env.*
 !.env.example
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+
+# Node
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor settings are personal
+.vscode/
+
+# Large local datasets (see docs/historical-data.md), never committed
+/data/
+
+# Local reference document (not versioned)
+docs/reference/bible_bdd_final.pdf

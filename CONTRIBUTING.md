@@ -51,12 +51,13 @@ For example: `feat(rules): add R1 detection`.
 
 Common types are `feat`, `fix`, `docs`, `test`, `refactor`, `build`, `ci` and `chore`. The list of scopes is `TBD`, as it depends on the module organisation.
 
-Contributions must stay traceable in the Git history: a missing version history or contribution trail means the Software Engineering and DevOps aspects are not validated (§V.3).
+Contributions must stay traceable in the Git history, as step 6 of the project sheet (code and version management) asks. The specifications add that a missing version history or contribution trail means the Software Engineering and DevOps aspects are not validated (§V.3).
 
 ## Tests and quality
 
-- Python tests use pytest and Python linting uses ruff. Frontend tools are `TBD`.
-- The CI pipeline must run the automated tests on every code change (§VII.1). The CI tool is `TBD`.
+- Python tests use pytest and Python linting uses ruff. Frontend unit tests use Vitest, end-to-end tests use Playwright and linting uses ESLint. The commands are in [testing](docs/testing.md).
+- The CI pipeline must run the automated tests on every code change (§VII.1). The CI tool is GitHub Actions (see [technology choices](docs/technology-choices.md)).
+- A pull request is merged only when the `backend`, `frontend` and `stack` jobs of the CI pass. The pipeline is described in [testing](docs/testing.md#continuous-integration).
 - Each rule from R1 to R5 needs at least one triggering test case and one non-triggering test case (§IX.2).
 
 The full strategy is in [testing](docs/testing.md).

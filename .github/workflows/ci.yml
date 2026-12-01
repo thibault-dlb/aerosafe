@@ -1,0 +1,220 @@
+# Continuous integration: lint, format, tests, build, Docker stack, migrations and
+# end-to-end tests. The repository is public, so GitHub-hosted runner minutes are free:
+# the pipeline runs on every push to any branch, on pull requests, once a week and on demand.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [develop, main]
+  # Weekly run on the default branch, to catch a broken dependency or base image early.
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer run on the same branch cancels the older one, except on develop and main,
+# where every merge must be checked.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/main' }}
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src/api
+    # Same image as docker-compose.yaml, for the integration tests (pytest marker
+    # `integration`). The values are placeholders, not secrets: the database only lives in
+    # this job.
+    services:
+      postgres:
+        image: docker.io/postgis/postgis:17-3.7-alpine
+        env:
+          POSTGRES_USER: aerosafe_admin
+          POSTGRES_PASSWORD: changeme
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U aerosafe_admin -d postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USER: aerosafe_user
+      DB_PASS: changeme
+      DB_NAME: aerosafe_db
+      DB_MIGRATION_USER: aerosafe_migrator
+      DB_MIGRATION_PASS: changeme
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          # Same Python version as src/api/Dockerfile.
+          python-version: "3.11"
+          enable-cache: true
+          cache-dependency-glob: src/api/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --all-groups --frozen
+
+      # A service container starts before the checkout, so it cannot mount init-db.sh as
+      # docker-compose.yaml does. The script is copied in and run the same way instead.
+      - name: Create the database users and the application database
+        run: |
+          docker cp docker/init-db.sh "${{ job.services.postgres.id }}:/tmp/init-db.sh"
+          docker exec \
+            -e DB_USER -e DB_PASS -e DB_NAME -e DB_MIGRATION_USER -e DB_MIGRATION_PASS \
+            "${{ job.services.postgres.id }}" bash /tmp/init-db.sh
+
+      - name: Apply the migrations
+        run: uv run alembic upgrade head
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Check the formatting
+        run: uv run ruff format --check .
+
+      # Coverage and its 80% threshold are configured in pyproject.toml.
+      - name: Test
+        run: uv run pytest
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src/front
+    steps:
+      - uses: actions/checkout@v7
+
+      # Same pnpm and Node versions as src/front/Dockerfile.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 12
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: src/front/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Type check
+        run: pnpm typecheck
+
+      # Coverage and its 80% thresholds are configured in vite.config.ts.
+      - name: Unit tests
+        run: pnpm test:unit
+
+      - name: Production build
+        run: pnpm build
+
+  # Builds and starts the whole stack once, then checks the migrations and runs the
+  # end-to-end tests against it, so the images are not built twice.
+  stack:
+    name: stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      # The example values are placeholders, not secrets: the stack only lives in this job.
+      # The API refuses the example JWT secret, so the job draws a random one.
+      - name: Create the environment file
+        run: |
+          cp .env.example .env
+          sed -i "s|^AUTH_JWT_SECRET=.*|AUTH_JWT_SECRET=$(openssl rand -hex 32)|" .env
+
+      # The API entrypoint applies the migrations (alembic upgrade head) before it starts,
+      # and --wait relies on the health checks of docker-compose.yaml.
+      - name: Build and start the stack
+        run: docker compose up --build --detach --wait --wait-timeout 300
+
+      - name: Check that the models match the migrations
+        run: docker compose exec -T api /app/.venv/bin/alembic check
+
+      # Every migration must have a working downgrade (docs/database-conventions.md):
+      # undo them all, apply them again, then compare the models with the result.
+      - name: Check the migration round trip
+        run: |
+          docker compose exec -T api /app/.venv/bin/alembic downgrade base
+          docker compose exec -T api /app/.venv/bin/alembic upgrade head
+          docker compose exec -T api /app/.venv/bin/alembic check
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 12
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: src/front/pnpm-lock.yaml
+
+      # playwright.config.ts runs Chromium, Firefox and WebKit when CI is set.
+      - name: Install the end-to-end dependencies
+        working-directory: src/front
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium firefox webkit
+
+      # playwright.config.ts targets http://localhost:8888, the gateway of the stack.
+      - name: End-to-end tests
+        working-directory: src/front
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+        run: pnpm test:e2e
+
+      - name: Show the container logs
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: src/front/playwright-report/
+          retention-days: 7
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes
+
+  # Free for public repositories: flags pull requests that add a dependency with a known
+  # vulnerability.
+  dependency-review:
+    name: dependency-review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Review the dependency changes
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high

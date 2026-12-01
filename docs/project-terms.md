@@ -1,13 +1,14 @@
 # Project terms
 
-English summary of specifications §V and §VII.3. The [French PDF](../Cahier_Des_Charge_Projet_Fil_Rouge.pdf) prevails.
+English summary of specifications §V and §VII.3. None of it appears in the [project sheet](../Fiche_projet_AeroSafe_IPSA.pdf), which says nothing about intellectual property, confidentiality, regulation or penalties. Treat it as unconfirmed until the supervising teacher states that these terms apply. The supervising teacher said (reported on 2026-11-20) that only the project sheet is binding, except the delivery details, so these terms stay informative.
 
-The two parties are the sponsor (IPSA, represented by the supervising teacher) and the project group. The specifications are the project's contractual reference, and any change requires an amendment approved by both parties.
+The two parties are the sponsor (IPSA, represented by the supervising teacher) and the project group.
 
 ## Intellectual property
 
 - The source code, documentation and all deliverables remain the intellectual property of the project group members who wrote them.
 - IPSA has a non-exclusive right to use the deliverables for teaching: evaluation, archiving, and illustration for later cohorts.
+- No open-source licence is needed for the repository, the supervising teacher said (reported on 2026-11-20).
 - Aeronautical data comes from the OpenSky Network and stays subject to its terms of use. The group checks and respects them, especially for any use beyond educational, non-commercial purposes.
 - Third-party libraries and components stay under their own licences. The group keeps the list of [dependencies and licences](dependencies.md) up to date.
 - Any reused external code is declared and attributed. Plagiarism is excluded and is grounds for rejecting a deliverable.
@@ -19,11 +20,11 @@ The two parties are the sponsor (IPSA, represented by the supervising teacher) a
 - Technical secrets (database credentials, API keys, environment variables) are never committed. They are managed through an environment file excluded from version control.
 - Group members do not publicly share project elements before the supervising teacher has validated them.
 
-**Repository visibility:** the repository has been private since 2026-11-02. Public sharing has not been validated by the supervising teacher, and the repository must stay accessible to them (§VIII.2).
+**Repository visibility:** the repository has been public since 2026-11-09, with the agreement of the supervising teacher. It was private from 2026-11-02 to 2026-11-09. Because it is public, collected OpenSky data, database dumps and seed files built from real observations are never committed (see [OpenSky Network](opensky.md)).
 
 ## Regulatory constraints
 
-- **Data source terms:** use of OpenSky Network data must comply with its published terms, particularly regarding the project's non-commercial, educational nature. Status: `TBD`, not checked yet.
+- **Data source terms:** use of OpenSky Network data must comply with its published terms, particularly regarding the project's non-commercial, educational nature. Checked on 2026-11-06: educational, non-profit use is allowed; the terms also forbid redistributing the data, require a citation in publications and the deletion of the data at the end of the project. The supervising teacher said (reported on 2026-11-20) that automated collection needs no licence (V-01). See [OpenSky Network](opensky.md).
 - **Personal data:** account data is processed in line with the GDPR: purpose limited to running the application, data minimisation, secure storage and the ability to delete an account.
 - **Third-party licences:** only libraries whose licence allows educational use and redistribution of the source code are used, and they are documented.
 - **Institution rules:** the project follows IPSA's internal regulations and IT charter, and the rules on academic integrity.
