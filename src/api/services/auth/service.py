@@ -131,11 +131,11 @@ class AuthService:
     ) -> None:
         """Anonymise the account of the caller after their password (RGPD right to erasure)."""
         user = await self._checked_owner(user_id, password, address, now)
-        if (
-            user.role.code == RoleCode.SUPERVISOR
-            and await self._store.count_active_in_role(user.role) <= 1
-        ):
-            raise LastSupervisorError
+        if user.role.code == RoleCode.SUPERVISOR:
+            # Locked before they are counted: see `UserStore.lock_active_in_role`.
+            await self._store.lock_active_in_role(user.role)
+            if await self._store.count_active_in_role(user.role) <= 1:
+                raise LastSupervisorError
         await self._store.anonymise(user, now, user.id)
         await self._store.commit()
 

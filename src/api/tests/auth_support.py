@@ -31,6 +31,8 @@ class FakeUserStore(UserStore):
         self.tokens: list[RefreshToken] = []
         self.audit: list[tuple[int, str, object, object, int | None]] = []
         self.commits = 0
+        self.locked_roles: list[str] = []
+        self.locks: list[str] = []
         self._ids = count(1)
 
     async def get_by_email(self, email: str) -> User | None:
@@ -83,6 +85,7 @@ class FakeUserStore(UserStore):
         return next((user for user in self.users if user.id == user_id), None)
 
     async def lock_by_public_id(self, public_id: str) -> User | None:
+        self.locks.append("account")
         return await self.get_by_public_id(public_id)
 
     async def search_users(
@@ -90,6 +93,10 @@ class FakeUserStore(UserStore):
     ) -> tuple[list[User], int]:
         found = [user for user in self.users if not search or search in user.email]
         return found[offset : offset + limit], len(found)
+
+    async def lock_active_in_role(self, role: Role) -> None:
+        self.locked_roles.append(role.code)
+        self.locks.append(f"role {role.code}")
 
     async def count_active_in_role(self, role: Role) -> int:
         return sum(

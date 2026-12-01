@@ -138,6 +138,18 @@ async def test_an_account_is_locked_with_its_role_for_a_change() -> None:
     assert "deleted_at IS NULL" in str(select)
 
 
+async def test_the_active_accounts_of_a_role_are_locked_in_the_order_of_their_key() -> None:
+    session = session_returning(None)
+
+    await UserStore(session).lock_active_in_role(Role(id=2, code="SUPERVISOR"))
+
+    statement = str(session.execute.await_args.args[0].compile(dialect=postgresql.dialect()))
+    assert 'FOR UPDATE OF "UTILISATEUR"' in statement
+    assert 'ORDER BY "UTILISATEUR"."ID"' in statement
+    for condition in ('"ID_ROLE" =', "is_active IS true", '"DT_ANONYMISATION" IS NULL'):
+        assert condition in statement
+
+
 async def test_the_active_accounts_of_a_role_are_counted() -> None:
     session = session_returning(2)
 
