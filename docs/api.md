@@ -34,7 +34,7 @@ Decided on 2026-11-03, see [technology choices](technology-choices.md#authentica
 | Refresh token | Random value in the `refresh_token` cookie: `HttpOnly`, `SameSite=Strict`, path `/api/v1/auth`, `Secure` when `AUTH_COOKIE_SECURE=true`. Single use: each refresh revokes it and sets a new one. The check and the revocation are one `UPDATE`, so of two refreshes sent together with the same cookie only one succeeds; the other gets 401 and clears the cookie, so the front sends one refresh at a time |
 | Refresh token lifetime | `AUTH_REFRESH_TOKEN_DAYS`, 7 by default |
 | Passwords | 12 to 128 characters, no composition rule (OWASP), hashed with argon2id |
-| Throttling | `AUTH_LOGIN_MAX_FAILURES` (5) and `AUTH_LOGIN_LOCK_MINUTES` (15) |
+| Throttling | `AUTH_LOGIN_MAX_FAILURES` (5) failures of one e-mail from one address, and `AUTH_LOGIN_MAX_FAILURES_PER_ADDRESS` (50) failures of one address whatever the e-mails, each in `AUTH_LOGIN_LOCK_MINUTES` (15); a login that succeeds takes its attempt back, and a block that is still running is never forgotten to make room |
 
 ## Endpoints
 

@@ -193,6 +193,7 @@ def _verify_dummy(password: str) -> None:
 throttle = LoginThrottle(
     auth_settings.AUTH_LOGIN_MAX_FAILURES,
     timedelta(minutes=auth_settings.AUTH_LOGIN_LOCK_MINUTES),
+    auth_settings.AUTH_LOGIN_MAX_FAILURES_PER_ADDRESS,
 )
 
 

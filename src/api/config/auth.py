@@ -9,6 +9,8 @@ class AuthSettings(CustomBaseSettings):
     # True in production behind HTTPS; False lets the cookie work over plain HTTP in development.
     AUTH_COOKIE_SECURE: bool = False
     AUTH_LOGIN_MAX_FAILURES: int = 5
+    # Failures from one client address, whatever the e-mails, before the address is blocked.
+    AUTH_LOGIN_MAX_FAILURES_PER_ADDRESS: int = 50
     AUTH_LOGIN_LOCK_MINUTES: int = 15
 
 

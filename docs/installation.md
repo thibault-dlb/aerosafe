@@ -53,7 +53,7 @@ Secrets such as database credentials, API keys and environment variables are nev
 | `AUTH_JWT_SECRET` | Secret that signs the access tokens: 32 characters at least, and not the value of `.env.example` | Yes | None (the example value is refused) |
 | `AUTH_ACCESS_TOKEN_MINUTES`, `AUTH_REFRESH_TOKEN_DAYS` | Lifetime of the access token and of the refresh token | No | `15`, `7` |
 | `AUTH_COOKIE_SECURE` | `true` behind HTTPS; `false` lets the refresh cookie work over plain HTTP | No | `false` |
-| `AUTH_LOGIN_MAX_FAILURES`, `AUTH_LOGIN_LOCK_MINUTES` | Throttling of failed logins | No | `5`, `15` |
+| `AUTH_LOGIN_MAX_FAILURES`, `AUTH_LOGIN_MAX_FAILURES_PER_ADDRESS`, `AUTH_LOGIN_LOCK_MINUTES` | Throttling of failed logins: per e-mail and address, per address, and the lock in minutes | No | `5`, `50`, `15` |
 | `FORWARDED_ALLOW_IPS` | Addresses whose `X-Forwarded-For` uvicorn trusts. `*` while the API port is not published; the address of the gateway otherwise | No | `*` |
 | `COLLECTION_OPENSKY_ENABLED` | Starts the OpenSky collection. Keep `false` unless this instance is the only one to collect with the group account. `COLLECTION_ENABLED`, its former name, is still read and logged as deprecated | No | `false` |
 | `COLLECTION_PROFILE` | `ILE_DE_FRANCE` (every 30 s, 1 credit) or `FRANCE` (every 120 s, 3 credits) | No | `ILE_DE_FRANCE` |
