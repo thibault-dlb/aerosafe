@@ -56,6 +56,14 @@ def test_a_batch_reads_the_old_points_of_each_adsbfi_aircraft() -> None:
     assert "LIMIT 3" in sql
 
 
+def test_a_batch_keeps_the_points_of_the_flights_that_are_still_open() -> None:
+    sql = literal_sql(purger(Sessions()).delete_statement(NOW - WEEK))
+
+    # A flight with no point left could never be closed: it would stay in progress for good.
+    assert 'NOT (EXISTS (SELECT "VOL"."ID"' in sql
+    assert '"VOL"."ID" = "OBSERVATION"."ID_VOL" AND "VOL"."DT_FIN" IS NULL' in sql
+
+
 def test_the_flights_ended_before_the_cutoff_are_soft_deleted() -> None:
     sql = literal_sql(purger(Sessions()).flights_statement(NOW - WEEK, NOW))
 
