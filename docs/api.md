@@ -52,7 +52,7 @@ No access token needed, except for `/auth/password`. E-mails are trimmed and low
 | `POST /auth/logout` | None, reads the refresh cookie | 204, revokes the token and clears the cookie | None |
 | `POST /auth/password` | `{"current_password", "new_password"}`, with the access token | 200, same body as login: every session of the account is revoked and a new one opens; a provisional password stops being one | 400 wrong current password, 401 no valid token, 422 the new password is shorter than 12 characters or the same as the current one, 429 too many failures (the same limit as the login) |
 
-`id` is always the public ULID, never the internal key. A default Supervisor account (`admin@aerosafe.com`) is created by the migrations, and other Supervisors are promoted with a command, see [installation](installation.md#installation).
+`id` is always the public ULID, never the internal key. A default Supervisor account (`admin@aerosafe.com`) is created by the migrations with a provisional password that must be changed at the first sign-in, and other Supervisors are promoted with a command, see [installation](installation.md#installation).
 
 ### Accounts (`/api/v1/users`)
 
