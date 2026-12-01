@@ -80,6 +80,9 @@ class FakeUserStore(UserStore):
         for token in self.tokens:
             if token.user_id == user_id and token.revoked_at is None:
                 token.revoked_at = now
+        user = await self.get_user(user_id)
+        if user is not None:
+            user.sessions_revoked_at = now
 
     async def get_user(self, user_id: int) -> User | None:
         return next((user for user in self.users if user.id == user_id), None)

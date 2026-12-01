@@ -131,6 +131,14 @@ async def test_every_session_of_an_account_ends_at_once(session: AsyncSession) -
     assert await store.revoke_refresh_token("a" * 64, now) is None
     assert await store.revoke_refresh_token("b" * 64, now) is None
     assert await store.revoke_refresh_token("c" * 64, now) == other.id
+    # The access tokens issued before that instant are refused, the other account's are not.
+    found = await store.get_user(user.id)
+    untouched = await store.get_user(other.id)
+    assert found is not None and untouched is not None
+    assert found.sessions_revoked_at == now
+    assert UserStore.session_revoked(found, int(now.timestamp()) - 5) is True
+    assert UserStore.session_revoked(found, int(now.timestamp())) is False
+    assert untouched.sessions_revoked_at is None
 
 
 async def test_anonymising_erases_the_account_and_leaves_an_audit_trace(

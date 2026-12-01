@@ -125,6 +125,7 @@ erDiagram
         bigint ID_ROLE FK
         timestamptz DT_ANONYMISATION
         boolean BL_MOT_DE_PASSE_PROVISOIRE
+        timestamptz DT_REVOCATION_SESSIONS
         boolean is_active
     }
     JETON_RAFRAICHISSEMENT {
@@ -356,6 +357,8 @@ The period and the area of each profile are settings of the collector, not colum
 Personal data is limited to `UTILISATEUR`: email address and password hash. A deletion request anonymises the row (email replaced by `anonyme-<CD_ULID>@aerosafe.invalid`, hash removed, `DT_ANONYMISATION` set, refresh tokens revoked) so that alerts processed by this user stay consistent. See [project terms](project-terms.md).
 
 A Supervisor who creates an account gives it a generated password: `BL_MOT_DE_PASSE_PROVISOIRE` stays true until its owner chooses their own (migration `0047`, 2026-11-14), and the API refuses everything else meanwhile. Anonymisation sets it back to false.
+
+`DT_REVOCATION_SESSIONS` (migration `0062`) is the instant the sessions of an account were last ended: a password change, a deactivation or an anonymisation. The refresh tokens are revoked, and the API refuses an access token issued before that instant, compared by the second so that the token of the session opened right after the change stays valid. NULL means no session was ever ended. Without it a signed access token kept working for its 15 minutes after the owner changed the password.
 
 The email address is not encrypted: this is an educational project with few accounts, and the password is already hashed.
 
