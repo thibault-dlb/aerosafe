@@ -1,6 +1,6 @@
 # Class diagram
 
-Source: specifications §VI.1.9 and §VI.1.10 (Aircraft, Observation, Flight, Rule, Alert, User), project sheet §4 to §7, [business rules](../business-rules.md), the team decisions of 2026-11-03 listed in [open points](../open-points.md) and the [data model](../data-model.md) (schema `db/schema.sql`), which this diagram follows table by table.
+Source: specifications §VI.1.9 and §VI.1.10 (Aircraft, Observation, Flight, Rule, Alert, User), project sheet §4 to §7, [business rules](../business-rules.md), the team decisions of 2026-11-03 listed in [open points](../open-points.md) and the [data model](../data-model.md), which this diagram follows table by table.
 
 The model is split in two diagrams: the domain classes, which are persisted and match the tables, and the service classes, which hold the logic.
 
@@ -125,7 +125,7 @@ classDiagram
 | `Criticality`, `Unit` and `Role` are classes | Value lists are reference tables, never an enum ([database conventions](../database-conventions.md) §5) |
 | `User` holds an argon2id hash and is anonymised, never deleted | Authentication is built in the API (A-06); a deletion request anonymises the row so processed alerts stay consistent (C-05) |
 | `RefreshToken` stores only a hash | The token itself lives in an `HttpOnly` cookie; the hash allows revocation |
-| `AnomalyScore` is optional | AI module (bonus). It has no table in `schema.sql` yet, see [points for the team](#points-for-the-team) |
+| `AnomalyScore` is optional | AI module (bonus). It has no table yet, see [points for the team](#points-for-the-team) |
 
 ## Service and rule classes
 
@@ -218,7 +218,7 @@ classDiagram
 
 ## Mapping to tables and columns
 
-Names follow the [database conventions](../database-conventions.md). Columns are those of `db/schema.sql`. Decided for D-15: technical columns keep the English names of the guide (`created_at`, `updated_at`, `deleted_at`, `is_active`) and the audit table is `audit_logs`.
+Names follow the [database conventions](../database-conventions.md). Columns are those of the models in `src/api/models/`. Decided for D-15: technical columns keep the English names of the guide (`created_at`, `updated_at`, `deleted_at`, `is_active`) and the audit table is `audit_logs`.
 
 | Class | Table | Attribute | Column |
 | --- | --- | --- | --- |
@@ -232,13 +232,13 @@ Names follow the [database conventions](../database-conventions.md). Columns are
 | Role | `R_ROLE` | code, label | `CD_ROLE`, `LB_ROLE` |
 | Criticality | `R_CRITICITE` | code, label | `CD_CRITICITE`, `LB_CRITICITE` |
 | Unit | `R_UNITE` | code, label | `CD_UNITE`, `LB_UNITE` |
-| AnomalyScore (bonus) | `SCORE_ANOMALIE` | computedAt, score, model | not in `schema.sql` yet |
+| AnomalyScore (bonus) | `SCORE_ANOMALIE` | computedAt, score, model | no table yet |
 | FlightStatistics | none | | Computed from the observations of a flight, not stored |
 
 ## Points for the team
 
 | Point | Detail | Proposal |
 | --- | --- | --- |
-| Observed value and threshold of an alert | `schema.sql` allows `NB_VALEUR_OBSERVEE` and `NB_SEUIL` to be empty (team decision A-03), but specifications §VI.1.6 lists them among the minimum content of an alert | Make both `NOT NULL`: the engine fills them for every rule R1 to R5 anyway, and the schema then satisfies both documents |
+| Observed value and threshold of an alert | The first design of the schema allowed `NB_VALEUR_OBSERVEE` and `NB_SEUIL` to be empty (team decision A-03), but specifications §VI.1.6 lists them among the minimum content of an alert | Make both `NOT NULL`: the engine fills them for every rule R1 to R5 anyway, and the schema then satisfies both documents |
 | `SCORE_ANOMALIE` | Present in this diagram as a bonus class, absent from the schema | Add the table when the AI module starts, or add it now as an optional table |
 | Collection state on the Dashboard | The Dashboard shows the last collection and its errors (A-04) but no table stores them | Decide whether the state is kept in a table or only in the logs |

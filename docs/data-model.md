@@ -2,9 +2,9 @@
 
 Source: project sheet §4 to §6; specifications §VI.1.2, §VI.1.4, §VI.1.9 and §V.2 for the entity list; team decisions of 2026-11-03 (A-06, C-03, D-04, D-05, D-06, D-15, D-17, D-18); [decisions of 2026-11-06](#decisions-of-2026-11-06); collection decisions of 2026-11-09 in [open points](open-points.md#team-decisions-pending-confirmation).
 
-This is the logical schema derived from the [class diagram](uml/class-diagram.md). It follows the [database conventions](database-conventions.md). The SQL is in [schema.sql](../db/schema.sql).
+This is the logical schema derived from the [class diagram](uml/class-diagram.md). It follows the [database conventions](database-conventions.md). The SQL is the Alembic migrations in `src/api/database/migrations/`.
 
-**Status: draft for team review.** The schema is implemented by the SQLAlchemy models in `src/api/models/` and the Alembic migrations in `src/api/database/migrations/` (one table or reference list per migration, each with its `down`). These are now the source of truth. `schema.sql` stays as the reviewed design and is not applied as is. Once a migration is merged it is never changed: a correction is a new migration (conventions §9).
+**Status: draft for team review.** The schema is implemented by the SQLAlchemy models in `src/api/models/` and the Alembic migrations in `src/api/database/migrations/` (one table or reference list per migration, each with its `down`). These are the source of truth: the first design, a `db/schema.sql` that was never applied as it was written, has been removed so that two descriptions of the schema cannot disagree. Once a migration is merged it is never changed: a correction is a new migration (conventions §9).
 
 ## Tables
 
@@ -381,4 +381,4 @@ The email address is not encrypted: this is an educational project with few acco
 |---|---|
 | `on_ground` | The team rules use it but the class diagram does not list it. Added here as `BL_AU_SOL`; the class diagram should be updated |
 | Default criticality per rule | The class diagram links criticality to the alert only. `REGLE.ID_CRITICITE` is added so the engine knows which criticality to copy |
-| Uppercase names | PostgreSQL folds unquoted names to lowercase, so `schema.sql` as written would create `r_role`, not `R_ROLE`. The conventions require uppercase, so the migrations and the models quote every uppercase name. Raw SQL must quote them too: `SELECT "CD_ROLE" FROM "R_ROLE"`. Technical names stay lowercase and unquoted |
+| Uppercase names | PostgreSQL folds unquoted names to lowercase, so an unquoted `CREATE TABLE R_ROLE` would create `r_role`, not `R_ROLE`. The conventions require uppercase, so the migrations and the models quote every uppercase name. Raw SQL must quote them too: `SELECT "CD_ROLE" FROM "R_ROLE"`. Technical names stay lowercase and unquoted |

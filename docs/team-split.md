@@ -77,7 +77,7 @@ Every screen above is merged in `develop` (pull requests #26 to #39), styled wit
 
 The foundation is what prevents conflicts. It is merged **before** anyone else starts. It contains:
 
-- every SQLAlchemy model and Alembic migration derived from `db/schema.sql`, plus the reference data, including R1 to R5;
+- every SQLAlchemy model and Alembic migration derived from the [data model](data-model.md), plus the reference data, including R1 to R5;
 - one empty routes file per work package, already included in `routes/router.py`;
 - one empty page per work package, already declared in `AppRoute.tsx`, with the navigation;
 - a completed `ApiClient`, which only handles GET today: it also needs POST, PATCH, DELETE and the access token;
