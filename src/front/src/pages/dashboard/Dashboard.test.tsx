@@ -6,6 +6,7 @@ import { Aircraft } from "@/models/Aircraft";
 import { Alert } from "@/models/Alert";
 import { CollectionRun, CollectionSummary, Dashboard as DashboardData, DashboardStatistics, StatisticsSlice } from "@/models/Dashboard";
 import { ApiError } from "@/services/ApiClient";
+import type { AircraftService } from "@/services/AircraftService";
 import type { AlertService } from "@/services/AlertService";
 import { AlertsPanelPreference } from "@/services/AlertsPanelPreference";
 import { PreferenceStore } from "@/services/PreferenceStore";
@@ -70,10 +71,10 @@ function Where() {
   return <p data-testid="where">{pathname + search}</p>;
 }
 
-function renderWithLocation(role: string, service: DashboardService = services()) {
+function renderWithLocation(role: string, service: DashboardService = services(), aircraftService?: AircraftService) {
   renderInApp(
     <>
-      <Dashboard service={service} alertsPanelPreference={memoryPanelPreference()} />
+      <Dashboard service={service} aircraftService={aircraftService} alertsPanelPreference={memoryPanelPreference()} />
       <Where />
     </>,
     { session: fakeSession("authenticated", role) },
@@ -194,8 +195,22 @@ describe("Dashboard", () => {
     expect(card).toHaveTextContent("F-GKXA");
     expect(card).toHaveTextContent("R1");
     expect(card.querySelector("svg[role='img']")).not.toBeNull();
-    expect(screen.getByRole("link", { name: "Ouvrir la fiche" })).toHaveAttribute("href", "/aircraft/01AIRCRAFT");
+    expect(screen.getByRole("button", { name: "Ouvrir la fiche" })).toBeEnabled();
     expect(service.flightOf).toHaveBeenCalledWith("01AIRCRAFT");
+  });
+
+  it("opens the record of the followed aircraft in the aircraft page", async () => {
+    const lookup = { search: vi.fn() } as unknown as AircraftService;
+    renderWithLocation("USER", services(), lookup);
+    const search = await screen.findByRole("combobox", { name: "Suivre un aéronef" });
+    fireEvent.change(search, { target: { value: "f-gkxa" } });
+    fireEvent.submit(search);
+    await screen.findByRole("region", { name: "Aéronef suivi" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Ouvrir la fiche" }));
+
+    expect(screen.getByTestId("where")).toHaveTextContent("/aircraft/01AIRCRAFT");
+    expect(lookup.search).not.toHaveBeenCalled();
   });
 
   describe("when the collection of the source is off", () => {
@@ -209,7 +224,7 @@ describe("Dashboard", () => {
       await waitFor(() => expect(service.trackedAircraft).toHaveBeenCalledWith(OFF));
     });
 
-    it("follows an aircraft without asking for a flight the base does not have, nor linking its page", async () => {
+    it("follows an aircraft without asking for a flight the base does not have", async () => {
       const service = renderDashboard("USER", services({ load: vi.fn().mockResolvedValue(PREVIEWED) }));
       const search = await screen.findByRole("combobox", { name: "Suivre un aéronef" });
       await waitFor(() => expect(service.trackedAircraft).toHaveBeenCalledWith(OFF));
@@ -218,8 +233,48 @@ describe("Dashboard", () => {
       fireEvent.submit(search);
 
       await screen.findByRole("region", { name: "Aéronef suivi" });
-      expect(screen.queryByRole("link", { name: "Ouvrir la fiche" })).not.toBeInTheDocument();
       expect(service.flightOf).not.toHaveBeenCalled();
+    });
+
+    async function followPreviewed(aircraftService: AircraftService) {
+      renderWithLocation("USER", services({ load: vi.fn().mockResolvedValue(PREVIEWED) }), aircraftService);
+      const search = await screen.findByRole("combobox", { name: "Suivre un aéronef" });
+      await waitFor(() => expect(screen.getByText(/Aperçu direct de adsb\.fi/)).toBeInTheDocument());
+      fireEvent.change(search, { target: { value: "f-gkxa" } });
+      fireEvent.submit(search);
+      await screen.findByRole("region", { name: "Aéronef suivi" });
+    }
+
+    it("looks the record up in the base by ICAO24 address and opens it", async () => {
+      const inBase = new Aircraft("01BASE", "3c6444", "F-GKXA", null, null, T0, 48.8, 2.3);
+      const lookup = { search: vi.fn().mockResolvedValue([inBase]) } as unknown as AircraftService;
+      await followPreviewed(lookup);
+
+      fireEvent.click(screen.getByRole("button", { name: "Ouvrir la fiche" }));
+
+      await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/aircraft/01BASE"));
+      expect(lookup.search).toHaveBeenCalledWith({ icao24: "3c6444", limit: 1 });
+    });
+
+    it("says so, and stays on the dashboard, when the base has never heard the aircraft", async () => {
+      const lookup = { search: vi.fn().mockResolvedValue([]) } as unknown as AircraftService;
+      await followPreviewed(lookup);
+
+      fireEvent.click(screen.getByRole("button", { name: "Ouvrir la fiche" }));
+
+      expect(await screen.findByText(/n'est pas dans la base/)).toBeInTheDocument();
+      expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
+      expect(screen.getByRole("button", { name: "Ouvrir la fiche" })).toBeEnabled();
+    });
+
+    it("says the server is unreachable when the lookup fails", async () => {
+      const lookup = { search: vi.fn().mockRejectedValue(new Error("network")) } as unknown as AircraftService;
+      await followPreviewed(lookup);
+
+      fireEvent.click(screen.getByRole("button", { name: "Ouvrir la fiche" }));
+
+      expect(await screen.findByText("Le serveur est injoignable. Réessayez plus tard.")).toBeInTheDocument();
+      expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
     });
 
     it("shows no such notice when the source is collected", async () => {

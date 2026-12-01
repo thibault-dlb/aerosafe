@@ -123,6 +123,7 @@ export const fr = {
   "dashboard.track.follow": "Suivre",
   "dashboard.track.following": "Suivi",
   "dashboard.track.open": "Ouvrir la fiche",
+  "dashboard.track.open.missing": "Cet aéronef n'est pas dans la base : le trafic en aperçu direct n'est pas enregistré.",
   "dashboard.track.altitude": "Altitude",
   "dashboard.track.speed": "Vitesse sol",
   "dashboard.track.heading": "Cap",

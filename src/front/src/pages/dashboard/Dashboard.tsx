@@ -18,6 +18,7 @@ import type { Aircraft } from "@/models/Aircraft";
 import type { Alert } from "@/models/Alert";
 import type { Dashboard as DashboardData, DashboardStatistics, StatisticsPeriod } from "@/models/Dashboard";
 import { type FlightPoint, TrafficAircraftFactory } from "@/models/Traffic";
+import { AircraftService } from "@/services/AircraftService";
 import { AlertService } from "@/services/AlertService";
 import { AlertsPanelPreference } from "@/services/AlertsPanelPreference";
 import { CollectionService, type LiveSource } from "@/services/CollectionService";
@@ -26,6 +27,8 @@ import { ErrorMessages } from "@/services/ErrorMessages";
 import { FlightHistory } from "@/services/FlightHistory";
 import { ReplayTime } from "@/services/ReplayTime";
 import { AircraftPolling } from "@/services/AircraftPolling";
+
+import { errorKey } from "../aircraft/errors";
 
 /**
  * Time between two refreshes of the figures and the aircraft of a live source: its collection period,
@@ -42,6 +45,8 @@ export interface DashboardProps {
   service?: DashboardService;
   alertService?: AlertService;
   collectionService?: CollectionService;
+  /** Looks an aircraft up in the base, to open its record. Tests give their own. */
+  aircraftService?: AircraftService;
   /** Remembers whether the alerts panel is folded. Tests give their own. */
   alertsPanelPreference?: AlertsPanelPreference;
 }
@@ -51,7 +56,13 @@ export interface DashboardProps {
  * the latest active alerts and the aircraft that is followed floating over it; under it the chart of
  * alerts and the state of the collection. Only the Supervisor gets the buttons that act.
  */
-export default function Dashboard({ service, alertService, collectionService, alertsPanelPreference }: DashboardProps) {
+export default function Dashboard({
+  service,
+  alertService,
+  collectionService,
+  aircraftService,
+  alertsPanelPreference,
+}: DashboardProps) {
   const { t, language, mode } = usePreferences();
   const { user } = useAuth();
   const replay = useReplay();
@@ -61,6 +72,7 @@ export default function Dashboard({ service, alertService, collectionService, al
   const api = useMemo(() => service ?? new DashboardService(), [service]);
   const alerts = useMemo(() => alertService ?? new AlertService(), [alertService]);
   const collection = useMemo(() => collectionService ?? new CollectionService(), [collectionService]);
+  const aircraftBase = useMemo(() => aircraftService ?? new AircraftService(), [aircraftService]);
 
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [aircraft, setAircraft] = useState<Aircraft[] | null>(null);
@@ -72,6 +84,7 @@ export default function Dashboard({ service, alertService, collectionService, al
   const [trackedId, setTrackedId] = useState<string | null>(null);
   const [trackedAircraft, setTrackedAircraft] = useState<Aircraft | null>(null);
   const [following, setFollowing] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [history, setHistory] = useState<FlightPoint[]>([]);
   const [savedAlertsPanel] = useState(() => alertsPanelPreference ?? new AlertsPanelPreference());
   // Until the visitor chooses, the panel is open, except on a narrow screen where it would hide the map.
@@ -186,6 +199,31 @@ export default function Dashboard({ service, alertService, collectionService, al
       }
     },
     [api],
+  );
+
+  /**
+   * Opens the record of an aircraft in the aircraft page. An aircraft of the base has its page at once. A
+   * previewed one is read from the source and stored nowhere, its `id` is its ICAO24 address: its record is
+   * looked up in the base by that address, and when the base has never heard it the visitor is told so.
+   */
+  const openRecord = useCallback(
+    async (item: Aircraft) => {
+      if (!previewingRef.current) {
+        navigate(`/aircraft/${encodeURIComponent(item.id)}`);
+        return;
+      }
+      setOpening(true);
+      try {
+        const [found] = await aircraftBase.search({ icao24: item.icao24, limit: 1 });
+        if (found) navigate(`/aircraft/${encodeURIComponent(found.id)}`);
+        else toast.notify({ message: t("dashboard.track.open.missing"), tone: "error" });
+      } catch (failure) {
+        toast.notify({ message: t(errorKey(failure, "dashboard.track.open.missing")), tone: "error" });
+      } finally {
+        setOpening(false);
+      }
+    },
+    [aircraftBase, navigate, t, toast],
   );
 
   // The followed aircraft: its identity stays current, and each new report adds a point to its flight.
@@ -340,7 +378,8 @@ export default function Dashboard({ service, alertService, collectionService, al
                   following={following}
                   onFollow={setFollowing}
                   onClose={stopTracking}
-                  detailLink={!previewing}
+                  onOpen={() => void openRecord(tracked)}
+                  opening={opening}
                 />
               )}
             </div>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 
 import CriticalityMark from "@/components/ui/CriticalityMark";
 import { usePreferences } from "@/hooks/usePreferences";
@@ -28,8 +27,10 @@ export interface TrackedAircraftProps {
   following: boolean;
   onFollow: (following: boolean) => void;
   onClose: () => void;
-  /** The link to the page of the aircraft. A previewed aircraft is not in the base: it has no page. */
-  detailLink?: boolean;
+  /** Opens the record of the aircraft in the aircraft page. */
+  onOpen: () => void;
+  /** While true the record is being looked up, and the button waits. */
+  opening?: boolean;
 }
 
 /**
@@ -45,7 +46,8 @@ export default function TrackedAircraft({
   following,
   onFollow,
   onClose,
-  detailLink = true,
+  onOpen,
+  opening = false,
 }: TrackedAircraftProps) {
   const { t, units } = usePreferences();
   const [snapshot, setSnapshot] = useState<TrackedSnapshot | null>(() => describe(aircraft.id));
@@ -124,7 +126,9 @@ export default function TrackedAircraft({
         )}
       </div>
       <footer className={styles.foot}>
-        {detailLink ? <Link to={`/aircraft/${aircraft.id}`}>{t("dashboard.track.open")}</Link> : <span />}
+        <button type="button" onClick={onOpen} disabled={opening}>
+          {t("dashboard.track.open")}
+        </button>
         <button type="button" aria-pressed={following} onClick={() => onFollow(!following)}>
           {following ? t("dashboard.track.following") : t("dashboard.track.follow")}
         </button>

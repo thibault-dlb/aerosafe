@@ -125,6 +125,7 @@ export const en: Record<TranslationKey, string> = {
   "dashboard.track.follow": "Follow",
   "dashboard.track.following": "Following",
   "dashboard.track.open": "Open the record",
+  "dashboard.track.open.missing": "This aircraft is not in the database: the traffic of a live preview is not stored.",
   "dashboard.track.altitude": "Altitude",
   "dashboard.track.speed": "Ground speed",
   "dashboard.track.heading": "Heading",

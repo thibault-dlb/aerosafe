@@ -134,13 +134,10 @@
 .foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
+  gap: var(--space-2);
   padding: var(--space-3);
   font-size: var(--text-xs);
-}
-
-.foot a {
-  color: var(--color-link);
 }
 
 .foot button {
@@ -150,6 +147,11 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   cursor: pointer;
+}
+
+.foot button:disabled {
+  cursor: progress;
+  opacity: 0.6;
 }
 
 .foot button[aria-pressed="true"] {

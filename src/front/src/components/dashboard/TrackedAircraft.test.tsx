@@ -29,6 +29,7 @@ function card(overrides: Partial<React.ComponentProps<typeof TrackedAircraft>> =
     following: true,
     onFollow: vi.fn(),
     onClose: vi.fn(),
+    onOpen: vi.fn(),
     ...overrides,
   };
   renderInApp(<TrackedAircraft {...props} />);
@@ -52,7 +53,7 @@ describe("TrackedAircraft", () => {
   });
 
   it("shows the units of the user's choice", () => {
-    renderInApp(<TrackedAircraft aircraft={AIRCRAFT} describe={() => snapshot()} alert={null} history={HISTORY} following onFollow={vi.fn()} onClose={vi.fn()} />, {
+    renderInApp(<TrackedAircraft aircraft={AIRCRAFT} describe={() => snapshot()} alert={null} history={HISTORY} following onFollow={vi.fn()} onClose={vi.fn()} onOpen={vi.fn()} />, {
       preferences: { "aerosafe.units": "aeronautical" },
     });
 
@@ -107,14 +108,32 @@ describe("TrackedAircraft", () => {
     expect(screen.getByRole("heading", { name: "F-GKXA" })).toBeInTheDocument();
   });
 
-  it("links to the record, toggles the follow and closes", () => {
+  it("opens the record, toggles the follow and closes", () => {
     const props = card({ following: false });
 
-    expect(screen.getByRole("link", { name: "Ouvrir la fiche" })).toHaveAttribute("href", "/aircraft/01A");
+    fireEvent.click(screen.getByRole("button", { name: "Ouvrir la fiche" }));
     fireEvent.click(screen.getByRole("button", { name: "Suivre" }));
     fireEvent.click(screen.getByRole("button", { name: "Ne plus suivre" }));
 
+    expect(props.onOpen).toHaveBeenCalledTimes(1);
     expect(props.onFollow).toHaveBeenCalledWith(true);
     expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the button of the record next to the one of the follow, in the foot of the card", () => {
+    card();
+
+    const foot = screen.getByRole("button", { name: "Ouvrir la fiche" }).parentElement;
+    expect(foot).toContainElement(screen.getByRole("button", { name: "Suivi" }));
+  });
+
+  it("makes the button of the record wait while the record is being looked up", () => {
+    const props = card({ opening: true });
+
+    const open = screen.getByRole("button", { name: "Ouvrir la fiche" });
+    expect(open).toBeDisabled();
+    fireEvent.click(open);
+
+    expect(props.onOpen).not.toHaveBeenCalled();
   });
 });
