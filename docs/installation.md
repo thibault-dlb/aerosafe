@@ -33,6 +33,8 @@ docker compose up --build
 
 The application is then available at `http://localhost:8888`. The API documentation is at `http://localhost:8888/api/docs`.
 
+The API does not reload when you edit its code: restart it with `docker compose restart api`, or set `UVICORN_EXTRA_ARGS=--reload` in `.env` while you develop.
+
 ## Development without containers
 
 ```bash
@@ -54,6 +56,7 @@ Secrets such as database credentials, API keys and environment variables are nev
 | `AUTH_ACCESS_TOKEN_MINUTES`, `AUTH_REFRESH_TOKEN_DAYS` | Lifetime of the access token and of the refresh token | No | `15`, `7` |
 | `AUTH_COOKIE_SECURE` | `true` behind HTTPS; `false` lets the refresh cookie work over plain HTTP | No | `false` |
 | `AUTH_LOGIN_MAX_FAILURES`, `AUTH_LOGIN_MAX_FAILURES_PER_ADDRESS`, `AUTH_LOGIN_LOCK_MINUTES` | Throttling of failed logins: per e-mail and address, per address, and the lock in minutes | No | `5`, `50`, `15` |
+| `UVICORN_EXTRA_ARGS` | Arguments added to the uvicorn command of the API container. `--reload` restarts the API when a source file changes, for development only: it empties the login counters and stops a collection in the middle of a cycle | No | Empty (no reload) |
 | `FORWARDED_ALLOW_IPS` | Addresses whose `X-Forwarded-For` uvicorn trusts. `*` while the API port is not published; the address of the gateway otherwise | No | `*` |
 | `COLLECTION_OPENSKY_ENABLED` | Starts the OpenSky collection. Keep `false` unless this instance is the only one to collect with this OpenSky account. `COLLECTION_ENABLED`, its former name, is still read and logged as deprecated | No | `false` |
 | `COLLECTION_PROFILE` | `ILE_DE_FRANCE` (every 30 s, 1 credit) or `FRANCE` (every 120 s, 3 credits) | No | `ILE_DE_FRANCE` |
