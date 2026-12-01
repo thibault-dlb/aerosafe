@@ -20,7 +20,9 @@ services:
       - ./src/api/docker/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro,z
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      # Loopback only: the database is reached from this machine (psql, pg_dump), never from the
+      # network. The API reaches it through the compose network, not through this port.
+      - "127.0.0.1:5432:5432"
     networks:
       - aerosafe-net
     healthcheck:

@@ -40,6 +40,8 @@ export class TrafficRecorder {
   private readonly timers = new Map<LiveSource, ReturnType<typeof setTimeout>>();
   private readonly recording = new Set<LiveSource>();
   private running = false;
+  /** Which start the loops belong to: a loop of a start that was stopped must never go on. */
+  private generation = 0;
   private lastPurgeAt = -Infinity;
 
   constructor(
@@ -59,11 +61,13 @@ export class TrafficRecorder {
   start(): void {
     if (this.running) return;
     this.running = true;
-    for (const source of SOURCES) void this.cycle(source);
+    const generation = ++this.generation;
+    for (const source of SOURCES) void this.cycle(source, generation);
   }
 
   stop(): void {
     this.running = false;
+    this.generation += 1;
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
     this.recording.clear();
@@ -74,18 +78,22 @@ export class TrafficRecorder {
     return this.recording.has(source);
   }
 
-  private async cycle(source: LiveSource): Promise<void> {
+  private alive(generation: number): boolean {
+    return this.running && generation === this.generation;
+  }
+
+  private async cycle(source: LiveSource, generation: number): Promise<void> {
     let wait = TrafficRecorder.PERIOD_MS[source];
     try {
       const state = await this.watch.of(source);
-      if (!this.running) return;
+      if (!this.alive(generation)) return;
       if (state.enabled) {
         this.recording.delete(source);
         wait = TrafficRecorder.COLLECTED_MS;
       } else {
         if (state.periodSeconds) wait = state.periodSeconds * 1000;
         const aircraft = await this.reader.preview(source);
-        if (!this.running) return;
+        if (!this.alive(generation)) return;
         this.recording.add(source);
         await this.store.record(source, aircraft, this.clock());
         await this.purgeWhenDue();
@@ -94,7 +102,10 @@ export class TrafficRecorder {
       wait = Math.max(wait, TrafficRecorder.RETRY_MS);
       if (ResilientTrackStore.isFull(failure)) await this.makeRoom();
     }
-    if (this.running) this.timers.set(source, setTimeout(() => void this.cycle(source), wait));
+    if (this.alive(generation)) {
+      clearTimeout(this.timers.get(source));
+      this.timers.set(source, setTimeout(() => void this.cycle(source, generation), wait));
+    }
   }
 
   private async purgeWhenDue(): Promise<void> {

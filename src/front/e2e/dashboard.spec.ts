@@ -82,6 +82,8 @@ async function mockDashboard(page: import("@playwright/test").Page) {
   await page.route("**/api/v1/dashboard**", (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/statistics")) return route.fulfill({ json: statistics(url.searchParams.get("period") ?? "24h") });
+    // The collection alone, which the browser asks to know whether a source is collected.
+    if (url.pathname.endsWith("/collection")) return route.fulfill({ json: DASHBOARD.collection });
     return route.fulfill({ json: DASHBOARD });
   });
 }

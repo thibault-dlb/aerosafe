@@ -42,11 +42,15 @@ def state(aircraft: str, at: datetime) -> NormalizedState:
     )
 
 
-async def stored(session: AsyncSession, mode: DataMode, aircraft: str, *ats: datetime) -> None:
+async def stored(
+    session: AsyncSession, mode: DataMode, aircraft: str, *ats: datetime, close: bool = True
+) -> ObservationStore:
     store = ObservationStore(session, FlightGrouper(timedelta(minutes=30)), mode)
     for at in ats:
         await store.save([state(aircraft, at)])
-    await store.close_stale_flights(NOW)
+    if close:
+        await store.close_stale_flights(NOW)
+    return store
 
 
 async def points_of(session: AsyncSession, mode: DataMode, aircraft: str) -> list[datetime]:
@@ -81,6 +85,28 @@ async def test_only_the_old_adsbfi_points_are_deleted(session: AsyncSession) -> 
     assert report.observations >= 1
     assert await points_of(session, DataMode.ADSBFI, aircraft) == [recent]
     assert await points_of(session, DataMode.OPENSKY, aircraft) == [old, recent]
+
+
+async def test_the_points_of_a_flight_that_is_still_open_are_kept_until_it_is_closed(
+    session: AsyncSession,
+) -> None:
+    aircraft = secrets.token_hex(3)
+    old = NOW - WEEK - timedelta(days=3)
+    # The collection was paused for longer than the retention: the flight was never closed.
+    store = await stored(session, DataMode.ADSBFI, aircraft, old, close=False)
+
+    first = await purger_on(session).run()
+
+    assert first.observations == 0
+    assert await points_of(session, DataMode.ADSBFI, aircraft) == [old]
+
+    # It resumes: the flight is closed at its last point, and the next purge empties it.
+    await store.close_stale_flights(NOW)
+    second = await purger_on(session).run()
+
+    assert second.observations >= 1
+    assert await points_of(session, DataMode.ADSBFI, aircraft) == []
+    assert second.flights >= 1
 
 
 async def test_the_replayed_points_are_never_deleted(session: AsyncSession) -> None:

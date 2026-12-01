@@ -74,7 +74,8 @@ class UserStore:
         return await self._session.scalar(statement)
 
     async def revoke_user_tokens(self, user_id: int, now: datetime) -> None:
-        """Revoke every valid refresh token of the account: its sessions end at once."""
+        """End every session of the account at once: its refresh tokens are revoked, and its
+        access tokens issued before `now` are refused (see `session_revoked`)."""
         statement = (
             update(RefreshToken)
             .where(
@@ -85,6 +86,21 @@ class UserStore:
             .values(revoked_at=now)
         )
         await self._session.execute(statement)
+        await self._session.execute(
+            update(User).where(User.id == user_id).values(sessions_revoked_at=now)
+        )
+
+    @staticmethod
+    def session_revoked(user: User, issued_at: int | None) -> bool:
+        """Whether an access token issued at `issued_at` (whole seconds) predates the end of the
+        sessions of the account.
+
+        Compared by the second, as the token holds it: the token of the session opened right
+        after the end of the others (a password change) has the same second, and stays valid.
+        """
+        if user.sessions_revoked_at is None:
+            return False
+        return issued_at is None or issued_at < int(user.sessions_revoked_at.timestamp())
 
     async def get_user(self, user_id: int) -> User | None:
         return await self._get_user(User.id == user_id)
@@ -122,19 +138,35 @@ class UserStore:
         )
         return users, total or 0
 
+    @staticmethod
+    def _active_in_role(role: Role) -> list[ColumnElement[bool]]:
+        return [
+            User.role_id == role.id,
+            User.is_active.is_(True),
+            User.anonymised_at.is_(None),
+            User.deleted_at.is_(None),
+        ]
+
     async def count_active_in_role(self, role: Role) -> int:
         """How many accounts of the given role can log in."""
-        statement = (
-            select(func.count())
-            .select_from(User)
-            .where(
-                User.role_id == role.id,
-                User.is_active.is_(True),
-                User.anonymised_at.is_(None),
-                User.deleted_at.is_(None),
-            )
-        )
+        statement = select(func.count()).select_from(User).where(*self._active_in_role(role))
         return await self._session.scalar(statement) or 0
+
+    async def lock_active_in_role(self, role: Role) -> None:
+        """Lock the accounts that can log in with the given role until the commit.
+
+        What keeps the last Supervisor: two requests that each take a different Supervisor away
+        would otherwise both count two of them and both go through, leaving none. The rows are
+        locked in the order of their key, and always before the account being changed, so two
+        such requests wait for each other instead of deadlocking.
+        """
+        statement = (
+            select(User.id)
+            .where(*self._active_in_role(role))
+            .order_by(User.id)
+            .with_for_update(of=User)
+        )
+        await self._session.execute(statement)
 
     async def record_audit(
         self,

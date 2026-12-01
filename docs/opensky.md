@@ -18,7 +18,7 @@ Source: General Terms of Use and Data License Agreement.
 | Allowed use | The data may be used only for non-profit research and non-profit education (§1) | Allowed: AeroSafe is an educational project at IPSA, with no commercial use |
 | Commercial use | Any use by a for-profit or commercial entity needs a written licence (§1) | Not applicable |
 | Operational use of the REST API | Using the REST API "in any operational capacity", including an automated system, needs a written licence, even for a non-profit (§1, §3 vi) | **Settled (V-01).** AeroSafe collects automatically, but only for a course project that is never used operationally. The supervising teacher said (reported on 2026-11-20) that no licence is needed. If the use ever changes (a public or operational service), ask OpenSky (contact[at]opensky-network.org) |
-| Accounts | Several accounts must not be registered, in particular to get more API credits (§3 v) | One account for the group (see [collection](#collection)) |
+| Accounts | Several accounts must not be registered, in particular to get more API credits (§3 v) | Each member uses their own account, none is shared (see [collection](#collection)) |
 | Redistribution | The data must not be made available to anyone outside the people working on the project (§3 iii) | The repository is public since 2026-11-09 ([project terms](project-terms.md)), so collected data, database dumps and seed files built from real observations are never committed. Test data is synthetic |
 | Privacy | In any publication, personally identifiable information and aircraft identifiers must be anonymised (§3 i) | Public material (a public page, slides shared outside the course) shows anonymised aircraft. For the defence, the supervising teacher said (reported on 2026-11-20) that no anonymisation is needed |
 | Citation | Any publication using the data, including web pages and public presentations, must cite the paper below and be sent or linked to OpenSky (§4 i) | Cited in the deliverables and in the application |
@@ -86,8 +86,8 @@ The collector (`services/collection/normalizer.py`) applies these rules before s
 
 The two collection profiles (Île-de-France every 30 s, metropolitan France every 120 s) are set in [architecture](architecture.md#data-source) (D-05). The OpenSky collection runs whatever adsb.fi does: each one has its own setting (`COLLECTION_OPENSKY_ENABLED`, `COLLECTION_ADSBFI_ENABLED`), pause and runs. The terms add these constraints, a team proposal to validate:
 
-- **One** OpenSky account for the group, since the terms forbid several accounts. Its client ID and secret are shared only through each member's `.env` file.
-- **Only one instance collects with the group account at a time**, for example the demonstration machine. The high frequency profile uses 2 880 credits per day, so two instances at once would need 5 760 and exceed the 4 000 of the account.
+- **Each member uses their own OpenSky account.** Its client ID and secret stay in that member's `.env` file, never in the repository, and are not shared.
+- **Only one instance collects with a given account at a time**, for example the demonstration machine. The high frequency profile uses 2 880 credits per day, so two instances at once with the same account would need 5 760 and exceed the 4 000 of the account.
 - Members developing locally use anonymous access (400 credits, about 3 hours at one call every 30 s) or a demo dataset kept out of any public repository.
 - Everything collected is stored in PostgreSQL, so the demonstration still works when OpenSky is down (NF-04).
 

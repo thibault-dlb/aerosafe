@@ -130,6 +130,17 @@ class TestDeleteAccount:
             await build_service(store).delete_account(user.id, PASSWORD, ADDRESS, NOW)
 
         assert user.anonymised_at is None
+        # The Supervisors are locked before they are counted.
+        assert store.locked_roles == [RoleCode.SUPERVISOR]
+
+    async def test_an_ordinary_account_locks_nothing_to_delete_itself(
+        self, store: FakeUserStore
+    ) -> None:
+        user = await store.seed("pilot@example.com")
+
+        await build_service(store).delete_account(user.id, PASSWORD, ADDRESS, NOW)
+
+        assert store.locked_roles == []
 
     async def test_a_supervisor_with_a_colleague_can_delete_their_account(
         self, store: FakeUserStore

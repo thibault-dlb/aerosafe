@@ -23,10 +23,15 @@ class AdsbFiNormalizer:
     next answer. An aircraft whose message counter (`messages`) has not moved since the previous
     answer sent nothing new: it is left out instead of being stored again. The counters are
     kept in this object, so one normaliser serves one collection.
+
+    The counters of an answer only count once `acknowledge` says that answer was stored: if the
+    storage fails, the next answer is compared with the last one that was stored, and the
+    aircraft that were left out of the failed one are not lost.
     """
 
     def __init__(self) -> None:
         self._messages: dict[str, int] = {}
+        self._pending: dict[str, int] = {}
 
     def normalize(self, aircraft: list[Any], now: float) -> NormalizationResult:
         states = []
@@ -44,9 +49,13 @@ class AdsbFiNormalizer:
                     unchanged += 1
                     continue
             states.append(state)
-        # Only the aircraft of this answer are remembered, so the counters never pile up.
-        self._messages = messages
+        self._pending = messages
         return NormalizationResult(StateFields.keep_latest(states), rejected, unchanged)
+
+    def acknowledge(self) -> None:
+        """The last answer was stored: its counters are the ones the next answer is compared with.
+        Only the aircraft of that answer are remembered, so the counters never pile up."""
+        self._messages = self._pending
 
     def normalize_one(self, raw: Any, now: float) -> NormalizedState | None:
         """One aircraft, or None when its address or the age of its last message is unusable."""

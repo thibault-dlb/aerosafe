@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 import jwt
@@ -22,6 +22,9 @@ class InvalidTokenError(Exception):
 class AccessClaims:
     public_id: str
     role: str
+    # When the token was issued, in whole seconds: known only for a token that was read. It does
+    # not take part in the comparison, so a claim made to be signed equals the one read back.
+    issued_at: int | None = field(default=None, compare=False)
 
 
 class AccessTokenCodec:
@@ -61,7 +64,9 @@ class AccessTokenCodec:
             )
         except jwt.PyJWTError as error:
             raise InvalidTokenError from error
-        return AccessClaims(public_id=payload["sub"], role=payload["role"])
+        return AccessClaims(
+            public_id=payload["sub"], role=payload["role"], issued_at=int(payload["iat"])
+        )
 
 
 class RefreshTokens:

@@ -145,6 +145,6 @@ test("the replay link of the features opens the dashboard in the replay mode", a
   await page.locator("li", { hasText: "Rejouez une année de trafic" }).getByRole("link").click();
 
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("button", { name: "Rejeu" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Rejeu", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("region", { name: "Rejeu du trafic historique" })).toBeVisible();
 });

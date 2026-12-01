@@ -44,7 +44,7 @@ async def client(
 ) -> AsyncGenerator[httpx.AsyncClient, None]:
     app.dependency_overrides[get_current_user] = lambda: SUPERVISOR
     app.dependency_overrides[get_aircraft_service] = lambda: aircraft
-    app.dependency_overrides[get_observation_reader] = lambda: FakeObservationReader()
+    app.dependency_overrides[get_observation_reader] = FakeObservationReader
     app.dependency_overrides[get_alert_service] = lambda: alerts
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as http_client:

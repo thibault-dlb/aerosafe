@@ -168,10 +168,10 @@ async def test_the_imported_aircraft_take_the_source_of_the_replay(session: Asyn
 
 
 async def test_a_synthetic_code_can_equal_the_address_of_a_live_aircraft(
-    session: AsyncSession,
+    session: AsyncSession, direct_source: int
 ) -> None:
     code = icao24()
-    live = Aircraft(icao24=code)  # the source of a new aircraft is DIRECT by default
+    live = Aircraft(icao24=code, source_id=direct_source)
     session.add(live)
     await session.flush()
 

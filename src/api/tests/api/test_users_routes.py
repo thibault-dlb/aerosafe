@@ -1,5 +1,5 @@
 from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -442,6 +442,29 @@ class TestMe:
 
 
 class TestPassword:
+    async def test_the_access_token_used_to_change_the_password_stops_working(
+        self, client: httpx.AsyncClient, store: FakeUserStore
+    ) -> None:
+        member = await store.seed("member@example.com", RoleCode.SUPERVISOR)
+        # A token stolen earlier: issued 30 s ago, signed and not yet expired.
+        stolen = AccessTokenCodec(SETTINGS).encode(
+            AccessClaims(member.public_id, RoleCode.SUPERVISOR),
+            datetime.now(UTC) - timedelta(seconds=30),
+        )
+        stolen_headers = {"Authorization": f"Bearer {stolen}"}
+        assert (await client.get("/api/v1/users", headers=stolen_headers)).status_code != 401
+
+        response = await client.post(
+            "/api/v1/auth/password",
+            json={"current_password": PASSWORD, "new_password": NEW_PASSWORD},
+            headers=stolen_headers,
+        )
+
+        assert response.status_code == 200
+        assert (await client.get("/api/v1/users", headers=stolen_headers)).status_code == 401
+        fresh = {"Authorization": f"Bearer {response.json()['access_token']}"}
+        assert (await client.get("/api/v1/users", headers=fresh)).status_code != 401
+
     async def test_the_password_is_changed_and_a_new_session_opens(
         self, client: httpx.AsyncClient, store: FakeUserStore
     ) -> None:

@@ -16,7 +16,7 @@ import type { TrackStore } from "@/services/TrackStore";
 import { renderInApp } from "@/test/app";
 import { fakeSession } from "@/test/auth";
 
-import Dashboard from "./Dashboard";
+import Dashboard, { STATISTICS_REFRESH_MS } from "./Dashboard";
 
 const T0 = new Date("2026-11-14T10:00:00Z");
 const ALERT = new Alert("01A", "R1", T0, "R1 delay", "01AIRCRAFT", "3c6444", null, "Délai", 420, 300, "s", "HIGH");
@@ -107,14 +107,39 @@ describe("Dashboard", () => {
     expect(screen.queryByRole("button", { name: "Mettre en pause" })).not.toBeInTheDocument();
   });
 
-  it("lets a Supervisor process an alert", async () => {
+  it("reads the chart of the alerts less often than the figures when a live source is shown", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const service = renderDashboard("USER");
+      await waitFor(() => expect(service.load).toHaveBeenCalledTimes(1));
+      expect(service.statistics).toHaveBeenCalledTimes(1);
+
+      // Three periods of adsb.fi (5 s): the figures are read again each time, the chart is not.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3 * 5_000 + 100);
+      });
+      expect(vi.mocked(service.load).mock.calls.length).toBeGreaterThanOrEqual(3);
+      expect(service.statistics).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(STATISTICS_REFRESH_MS);
+      });
+      expect(service.statistics).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets a Supervisor process an alert, and reads the chart again at once", async () => {
     const process = vi.fn().mockResolvedValue(ALERT);
-    renderDashboard("SUPERVISOR", services(), { alerts: { process } as unknown as AlertService });
+    const service = renderDashboard("SUPERVISOR", services(), { alerts: { process } as unknown as AlertService });
+    await waitFor(() => expect(service.statistics).toHaveBeenCalledTimes(1));
 
     fireEvent.click(await screen.findByRole("button", { name: /Marquer l'alerte R1/ }));
 
     await waitFor(() => expect(process).toHaveBeenCalledWith("01A"));
     expect(await screen.findByText("Alerte R1 de 3c6444 traitée.")).toBeInTheDocument();
+    expect(service.statistics).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("link", { name: "Voir les 4 alertes actives" })).toHaveAttribute("href", "/alerts");
   });
 

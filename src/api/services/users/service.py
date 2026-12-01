@@ -101,6 +101,9 @@ class UserService:
         return user
 
     async def _editable(self, public_id: str) -> User:
+        # The Supervisors first, then the account: every change takes its locks in that order, so
+        # two changes that could leave no Supervisor wait for each other (and never deadlock).
+        await self._store.lock_active_in_role(await self._role(RoleCode.SUPERVISOR))
         user = await self._store.lock_by_public_id(public_id)
         if user is None:
             raise UserNotFoundError(public_id)

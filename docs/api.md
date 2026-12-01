@@ -29,12 +29,12 @@ Decided on 2026-11-03, see [technology choices](technology-choices.md#authentica
 
 | Item | Value |
 | --- | --- |
-| Access token | JWT signed with HS256 and `AUTH_JWT_SECRET` (at least 32 characters, not the `.env.example` value; the API refuses to start otherwise). Claims: `sub` (public ULID of the account), `role`, `iat`, `exp` |
+| Access token | JWT signed with HS256 and `AUTH_JWT_SECRET` (at least 32 characters, not the `.env.example` value; the API refuses to start otherwise). Claims: `sub` (public ULID of the account), `role`, `iat`, `exp`. A token issued before the last end of the sessions of the account (password change, deactivation, anonymisation: `UTILISATEUR.DT_REVOCATION_SESSIONS`) is refused with 401, whatever its `exp` |
 | Access token lifetime | `AUTH_ACCESS_TOKEN_MINUTES`, 15 by default |
 | Refresh token | Random value in the `refresh_token` cookie: `HttpOnly`, `SameSite=Strict`, path `/api/v1/auth`, `Secure` when `AUTH_COOKIE_SECURE=true`. Single use: each refresh revokes it and sets a new one. The check and the revocation are one `UPDATE`, so of two refreshes sent together with the same cookie only one succeeds; the other gets 401 and clears the cookie, so the front sends one refresh at a time |
 | Refresh token lifetime | `AUTH_REFRESH_TOKEN_DAYS`, 7 by default |
 | Passwords | 12 to 128 characters, no composition rule (OWASP), hashed with argon2id |
-| Throttling | `AUTH_LOGIN_MAX_FAILURES` (5) and `AUTH_LOGIN_LOCK_MINUTES` (15) |
+| Throttling | `AUTH_LOGIN_MAX_FAILURES` (5) failures of one e-mail from one address, and `AUTH_LOGIN_MAX_FAILURES_PER_ADDRESS` (50) failures of one address whatever the e-mails, each in `AUTH_LOGIN_LOCK_MINUTES` (15); a login that succeeds takes its attempt back, and a block that is still running is never forgotten to make room |
 
 ## Endpoints
 
@@ -52,7 +52,7 @@ No access token needed, except for `/auth/password`. E-mails are trimmed and low
 | `POST /auth/logout` | None, reads the refresh cookie | 204, revokes the token and clears the cookie | None |
 | `POST /auth/password` | `{"current_password", "new_password"}`, with the access token | 200, same body as login: every session of the account is revoked and a new one opens; a provisional password stops being one | 400 wrong current password, 401 no valid token, 422 the new password is shorter than 12 characters or the same as the current one, 429 too many failures (the same limit as the login) |
 
-`id` is always the public ULID, never the internal key. A default Supervisor account (`admin@aerosafe.com`) is created by the migrations, and other Supervisors are promoted with a command, see [installation](installation.md#installation).
+`id` is always the public ULID, never the internal key. A default Supervisor account (`admin@aerosafe.com`) is created by the migrations with a provisional password that must be changed at the first sign-in, and other Supervisors are promoted with a command, see [installation](installation.md#installation).
 
 ### Accounts (`/api/v1/users`)
 
@@ -289,6 +289,7 @@ Work package `feat/dashboard` (BF-11, UC-04, team decision A-04). **Every accoun
 | Method and path | Query | Success | Errors |
 | --- | --- | --- | --- |
 | `GET /dashboard` | `source` (`opensky`, `adsbfi` or `replay`) | 200, `{"counters": {"active_alerts", "unprocessed_alerts", "alerts_24h"}, "active_alerts": [alert], "alerted_aircraft": [alert], "collection": {...}}`. `active_alerts` holds the 5 latest alerts whose situation lasts (same body as in [Alerts](#alerts)); `alerted_aircraft` holds, for each aircraft with an active alert (up to 500 alerts read), its most critical one: the map colours these aircraft and the card of the followed aircraft shows its alert; `alerts_24h` counts the 24 hours before now, or before the simulated instant | 401 |
+| `GET /dashboard/collection` | `source` (`opensky` or `adsbfi`, default `adsbfi`) | 200, the `collection` object of `GET /dashboard` alone, without the figures or the alerts. The web client asks it once a minute per source to know whether the source is collected, and so whether its browser records the traffic | 401, 422 for `replay` or an unknown source |
 | `GET /dashboard/statistics` | `period` (`24h` default, `7d`, `30d`), `source` | 200, `{"period", "unit", "start", "end", "total", "slices": [{"start", "total", "per_rule": {"R1": 2}}]}`. 24 slices of one hour for `24h`, 7 or 30 of one day otherwise, the last one being the current hour or day (UTC). The slices without alert are present, with a total of 0 | 401, 422 unknown period |
 
 `collection` is a summary the User may read: `{"source", "period_seconds", "area", "enabled", "paused", "running", "last_success_at", "remaining_credits", "recent_runs": [{"started_at", "status"}]}`, the 12 latest runs, newest first. `period_seconds` is the pace of the collection, which the map follows; `area` holds the rectangle that contains the area of the source (`south`, `west`, `north`, `east`), which the map frames, and for adsb.fi the centre and radius of its circle (`latitude`, `longitude`, `radius_km`, `null` for OpenSky), which the map draws. `remaining_credits` is always `null` for adsb.fi. It carries no error text; the Supervisor's `GET /collection/status` has the detail.
@@ -315,11 +316,11 @@ Configuration, in `.env`:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `COLLECTION_OPENSKY_ENABLED` | `false` | Whether this instance collects OpenSky. Only one instance collects with the group account at a time |
+| `COLLECTION_OPENSKY_ENABLED` | `false` | Whether this instance collects OpenSky. Only one instance should collect with a given OpenSky account at a time |
 | `COLLECTION_PROFILE` | `ILE_DE_FRANCE` | OpenSky profile: `ILE_DE_FRANCE` (every 30 s) or `FRANCE` (every 120 s), see [architecture](architecture.md#data-source) |
 | `COLLECTION_FLIGHT_GAP_MINUTES` | `30` | Maximum gap between two observations of the same flight, for both sources (D-06) |
 | `COLLECTION_BBOX_ILE_DE_FRANCE`, `COLLECTION_BBOX_FRANCE` | see [OpenSky Network](opensky.md#collection) | OpenSky areas, as `lat_min,lat_max,lon_min,lon_max` |
-| `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET` | empty | OAuth2 API client of the group account; empty means anonymous access |
+| `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET` | empty | OAuth2 API client of your own OpenSky account; empty means anonymous access |
 | `COLLECTION_ADSBFI_ENABLED` | `false` | Whether this instance collects adsb.fi. adsb.fi needs no account |
 | `ADSBFI_CENTER`, `ADSBFI_RADIUS_NM` | `48.65,2.5`, `250` | Circle collected from adsb.fi: its centre (`lat,lon`, the middle of the Île-de-France box) and its radius in nautical miles, 250 at most |
 | `ADSBFI_PERIOD_SECONDS` | `5` | Period of the adsb.fi collection, 2 s at least (one request per second at most) |

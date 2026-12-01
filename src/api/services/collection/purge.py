@@ -66,10 +66,26 @@ class ObservationPurger:
         hundreds of millions of them. The LATERAL subquery reads, for each aircraft of the
         source, the range of the unique index (ID_AERONEF, DT_DERNIER_CONTACT) before the
         cutoff, and nothing else.
+
+        The points of a flight that is still open are kept, however old: a collection that was
+        paused (or an adsb.fi that was unreachable) for longer than the retention left flights
+        open, and a flight with no point left is never closed (its last contact is unknown), so
+        it would stay "in progress" for good. The first cycle after the pause closes them at
+        their last point, and the next purge deletes them.
         """
+        in_open_flight = (
+            select(Flight.id)
+            .where(Flight.id == Observation.flight_id, Flight.ended_at.is_(None))
+            .correlate(Observation)
+            .exists()
+        )
         old = (
             select(Observation.id)
-            .where(Observation.aircraft_id == Aircraft.id, Observation.last_contact_at < cutoff)
+            .where(
+                Observation.aircraft_id == Aircraft.id,
+                Observation.last_contact_at < cutoff,
+                ~in_open_flight,
+            )
             .lateral("old")
         )
         batch = (

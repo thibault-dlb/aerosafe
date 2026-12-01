@@ -59,7 +59,7 @@ async def get_current_account(
     except InvalidTokenError as error:
         raise unauthorised from error
     user = await store.get_by_public_id(claims.public_id)
-    if not UserStore.can_log_in(user):
+    if not UserStore.can_log_in(user) or UserStore.session_revoked(user, claims.issued_at):
         raise unauthorised
     return CurrentUser(
         id=user.id,

@@ -1,4 +1,5 @@
 import pytest
+from loguru import logger
 from pydantic import ValidationError
 
 from config.opensky import ACCOUNT_DAILY_CREDITS, ANONYMOUS_DAILY_CREDITS, OpenSkySettings
@@ -55,6 +56,43 @@ def test_collection_is_off_and_anonymous_by_default() -> None:
     assert settings.COLLECTION_OPENSKY_ENABLED is False
     assert settings.has_credentials is False
     assert settings.daily_quota == ANONYMOUS_DAILY_CREDITS
+
+
+@pytest.fixture
+def warnings() -> list[str]:
+    messages: list[str] = []
+    handle = logger.add(lambda message: messages.append(str(message)), level="WARNING")
+    yield messages
+    logger.remove(handle)
+
+
+def test_the_former_name_of_the_collection_flag_still_turns_it_on(warnings: list[str]) -> None:
+    settings = make_settings(COLLECTION_ENABLED=True)
+
+    assert settings.COLLECTION_OPENSKY_ENABLED is True
+    assert len(warnings) == 1
+    assert "COLLECTION_OPENSKY_ENABLED" in warnings[0]
+
+
+def test_the_new_name_wins_over_the_former_one(warnings: list[str]) -> None:
+    settings = make_settings(COLLECTION_ENABLED=True, COLLECTION_OPENSKY_ENABLED=False)
+
+    assert settings.COLLECTION_OPENSKY_ENABLED is False
+    assert warnings == []
+
+
+def test_the_former_name_read_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, warnings: list[str]
+) -> None:
+    monkeypatch.setenv("COLLECTION_ENABLED", "true")
+
+    assert make_settings().COLLECTION_OPENSKY_ENABLED is True
+    assert len(warnings) == 1
+
+
+def test_no_warning_when_the_former_name_is_not_used(warnings: list[str]) -> None:
+    assert make_settings(COLLECTION_OPENSKY_ENABLED=True).COLLECTION_OPENSKY_ENABLED is True
+    assert warnings == []
 
 
 def test_credentials_give_the_account_quota() -> None:

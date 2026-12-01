@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import Field, SecretStr, model_validator
 
 from config.base import CustomBaseSettings
+from core.logger import get_logger
 from services.collection.profiles import BoundingBox, CollectionProfile, ProfileCode
 
 # Daily OpenSky credits (REST API documentation, checked on 2026-11-06).
@@ -20,8 +21,13 @@ class OpenSkySettings(CustomBaseSettings):
     simply waits after its 429.
     """
 
-    # Off by default: only one instance may collect with the group account at a time.
+    # Off by default: an OpenSky account has a daily credit budget, so only one instance should
+    # collect with a given account at a time.
     COLLECTION_OPENSKY_ENABLED: bool = False
+    # The former name of COLLECTION_OPENSKY_ENABLED. It is still read: the settings ignore the
+    # names they do not know, so an instance upgraded with it set to true would stop collecting
+    # without a word.
+    COLLECTION_ENABLED: bool | None = None
     COLLECTION_PROFILE: Literal["ILE_DE_FRANCE", "FRANCE"] = "ILE_DE_FRANCE"
     # Maximum gap between two observations of the same flight (D-06).
     COLLECTION_FLIGHT_GAP_MINUTES: int = Field(default=30, gt=0)
@@ -69,8 +75,21 @@ class OpenSkySettings(CustomBaseSettings):
         return requests * profile.period_seconds / 3600
 
     @model_validator(mode="after")
+    def _read_the_former_collection_name(self) -> "OpenSkySettings":
+        if (
+            self.COLLECTION_ENABLED is not None
+            and "COLLECTION_OPENSKY_ENABLED" not in self.model_fields_set
+        ):
+            self.COLLECTION_OPENSKY_ENABLED = self.COLLECTION_ENABLED
+            get_logger().warning(
+                "COLLECTION_ENABLED is the former name of COLLECTION_OPENSKY_ENABLED: "
+                "it is still read, rename it in the environment"
+            )
+        return self
+
+    @model_validator(mode="after")
     def _check_quota(self) -> "OpenSkySettings":
-        # The guard protects the group account: a profile must always fit its daily credits.
+        # The guard protects the account: a profile must always fit its daily credits.
         profile = self.profile
         if profile.credits_per_day > ACCOUNT_DAILY_CREDITS:
             raise ValueError(

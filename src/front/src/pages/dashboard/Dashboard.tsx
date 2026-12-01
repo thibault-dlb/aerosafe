@@ -36,6 +36,11 @@ import { TrackStores } from "@/services/TrackStores";
 const LIVE_REFRESH_MS: Record<LiveSource, number> = { opensky: 30_000, adsbfi: 5_000 };
 /** In the replay the traffic moves with the simulated clock: the figures are read more often. */
 export const REPLAY_REFRESH_MS = 5_000;
+/**
+ * The chart of the alerts per rule is an aggregation over hours or days: it is read at most this often,
+ * not at the pace of the source, which is 5 s for adsb.fi. A change of period or a handled alert reads it at once.
+ */
+export const STATISTICS_REFRESH_MS = 30_000;
 /** A click on an alert zooms in to this level if the map is further out, so its aircraft can be centred. */
 export const ALERT_FOCUS_ZOOM = 7;
 
@@ -117,12 +122,24 @@ export default function Dashboard({
   const trackedRef = useRef<string | null>(null);
   trackedRef.current = trackedId;
 
-  const refresh = useCallback(async () => {
-    const [overview, chart] = await Promise.allSettled([api.load(), api.statistics(chartPeriod)]);
-    if (overview.status === "fulfilled") setDashboard(overview.value);
-    if (chart.status === "fulfilled") setStatistics(chart.value);
-    return [overview, chart].some((part) => part.status === "rejected");
-  }, [api, chartPeriod]);
+  // When the chart was read last, and for which period.
+  const statisticsRead = useRef<{ at: number; period: StatisticsPeriod } | null>(null);
+
+  const refresh = useCallback(
+    async (now = false) => {
+      const last = statisticsRead.current;
+      // In the replay the alerts move with the simulated clock: the chart is read at each refresh.
+      const due = now || replaying || last === null || last.period !== chartPeriod || Date.now() - last.at >= STATISTICS_REFRESH_MS;
+      const [overview, chart] = await Promise.allSettled([api.load(), due ? api.statistics(chartPeriod) : Promise.resolve(null)]);
+      if (overview.status === "fulfilled") setDashboard(overview.value);
+      if (chart.status === "fulfilled" && chart.value !== null) {
+        setStatistics(chart.value);
+        statisticsRead.current = { at: Date.now(), period: chartPeriod };
+      }
+      return [overview, chart].some((part) => part.status === "rejected");
+    },
+    [api, chartPeriod, replaying],
+  );
 
   const refreshAircraft = useCallback(async () => {
     try {
@@ -288,7 +305,7 @@ export default function Dashboard({
     try {
       await alerts.process(alert.id);
       toast.notify({ message: t("alerts.toast.processed", { rule: alert.ruleCode, aircraft: alert.aircraftName }) });
-      await refresh();
+      await refresh(true);
     } catch (failure) {
       toast.notify({ message: t(ErrorMessages.SUPERVISOR.key(failure)), tone: "error" });
     } finally {

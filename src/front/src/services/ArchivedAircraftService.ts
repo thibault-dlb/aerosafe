@@ -20,6 +20,9 @@ import { TrackStores } from "@/services/TrackStores";
  * report: the recorder has no other key to give.
  */
 export class ArchivedAircraftService extends AircraftService {
+  /** The identifier of an aircraft known by the recorder. The ones of the base are ULIDs. */
+  private static readonly ADDRESS = /^[0-9a-f]{6}$/;
+
   constructor(
     client: ApiClient = new ApiClient(),
     modes: DataModeService = new DataModeService(),
@@ -33,38 +36,47 @@ export class ArchivedAircraftService extends AircraftService {
   override async search(search: AircraftSearch): Promise<Aircraft[]> {
     const source = await this.archive();
     if (!source) return super.search(search);
-    return ArchiveSearch.run(await this.store.latest(source), search, this.clock());
+    const recorded = ArchiveSearch.run(await this.store.latest(source), search, this.clock());
+    // The base may hold aircraft of this source from a time it was collected: they come first.
+    const stored = await super.search(search).catch((): Aircraft[] => []);
+    const known = new Set(stored.map((item) => item.icao24));
+    return [...stored, ...recorded.filter((item) => !known.has(item.icao24))].slice(0, search.limit ?? ArchiveSearch.DEFAULT_LIMIT);
   }
 
   override async get(aircraftId: string): Promise<Aircraft> {
-    const source = await this.archive();
+    const source = await this.archiveOf(aircraftId);
     if (!source) return super.get(aircraftId);
     return this.known(source, aircraftId);
   }
 
   override async observations(aircraftId: string, period: ObservationPeriod = {}): Promise<Observation[]> {
-    const source = await this.archive();
+    const source = await this.archiveOf(aircraftId);
     if (!source) return super.observations(aircraftId, period);
     return this.store.observations(source, aircraftId, period);
   }
 
   override async flights(aircraftId: string): Promise<Flight[]> {
-    const source = await this.archive();
+    const source = await this.archiveOf(aircraftId);
     if (!source) return super.flights(aircraftId);
     const aircraft = await this.known(source, aircraftId);
     return TrackFlights.summaries(aircraft, await this.store.observations(source, aircraftId, { limit: FlightHistory.LIMIT }), this.clock());
   }
 
   override async flight(flightId: string): Promise<FlightDetail> {
-    const source = await this.archive();
-    if (!source) return super.flight(flightId);
     const parsed = TrackFlights.parse(flightId);
-    if (!parsed) throw new ApiError(404);
+    const source = parsed ? await this.archive() : null;
+    // A flight of the base has a ULID, not the address and the start of a recorded one.
+    if (!source || !parsed) return super.flight(flightId);
     const aircraft = await this.known(source, parsed.icao24);
     const flights = TrackFlights.split(await this.store.observations(source, parsed.icao24, { limit: FlightHistory.LIMIT }));
     const found = flights.find((observations) => observations[0].lastContactAt.getTime() === parsed.startedAt);
     if (!found) throw new ApiError(404);
     return TrackFlights.detail(aircraft, found, this.clock());
+  }
+
+  /** The source whose recording answers for this aircraft, or null when the API does: the base knows it by a ULID. */
+  private async archiveOf(aircraftId: string): Promise<LiveSource | null> {
+    return ArchivedAircraftService.ADDRESS.test(aircraftId) ? this.archive() : null;
   }
 
   /** The live source whose recorded traffic answers, or null when the API does. */

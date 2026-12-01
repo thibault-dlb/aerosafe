@@ -138,6 +138,18 @@ async def test_an_account_is_locked_with_its_role_for_a_change() -> None:
     assert "deleted_at IS NULL" in str(select)
 
 
+async def test_the_active_accounts_of_a_role_are_locked_in_the_order_of_their_key() -> None:
+    session = session_returning(None)
+
+    await UserStore(session).lock_active_in_role(Role(id=2, code="SUPERVISOR"))
+
+    statement = str(session.execute.await_args.args[0].compile(dialect=postgresql.dialect()))
+    assert 'FOR UPDATE OF "UTILISATEUR"' in statement
+    assert 'ORDER BY "UTILISATEUR"."ID"' in statement
+    for condition in ('"ID_ROLE" =', "is_active IS true", '"DT_ANONYMISATION" IS NULL'):
+        assert condition in statement
+
+
 async def test_the_active_accounts_of_a_role_are_counted() -> None:
     session = session_returning(2)
 
@@ -153,10 +165,33 @@ async def test_every_valid_token_of_an_account_is_revoked_at_once() -> None:
 
     await UserStore(session).revoke_user_tokens(4, datetime.now(UTC))
 
-    statement = statement_of(session.execute.await_args)
-    assert statement.startswith('UPDATE "JETON_RAFRAICHISSEMENT"')
-    assert '"DT_REVOCATION" IS NULL' in statement
-    assert '"ID_UTILISATEUR" =' in statement
+    tokens, account = (statement_of(call) for call in session.execute.await_args_list)
+    assert tokens.startswith('UPDATE "JETON_RAFRAICHISSEMENT"')
+    assert '"DT_REVOCATION" IS NULL' in tokens
+    assert '"ID_UTILISATEUR" =' in tokens
+    # The access tokens issued before this instant are refused too.
+    assert account.startswith('UPDATE "UTILISATEUR" SET "DT_REVOCATION_SESSIONS"=')
+
+
+@pytest.mark.parametrize(
+    ("revoked_at", "issued_at", "refused"),
+    [
+        (None, 1_000, False),
+        (None, None, False),
+        (datetime(2026, 11, 14, 12, 0, 30, 900_000, tzinfo=UTC), 1_794_657_599, True),
+        # The same second as the end of the other sessions: the one opened right after.
+        (datetime(2026, 11, 14, 12, 0, 30, 900_000, tzinfo=UTC), 1_794_657_630, False),
+        (datetime(2026, 11, 14, 12, 0, 30, 900_000, tzinfo=UTC), 1_794_657_700, False),
+        # A token that does not say when it was issued cannot be trusted once sessions ended.
+        (datetime(2026, 11, 14, 12, 0, 30, tzinfo=UTC), None, True),
+    ],
+)
+def test_a_token_issued_before_the_sessions_ended_is_refused(
+    revoked_at: datetime | None, issued_at: int | None, refused: bool
+) -> None:
+    user = User(id=1, public_id="01JBZ", email="a@b.c", sessions_revoked_at=revoked_at)
+
+    assert UserStore.session_revoked(user, issued_at) is refused
 
 
 async def test_an_audit_event_names_the_account_the_action_and_the_actor() -> None:
@@ -198,4 +233,6 @@ async def test_anonymising_erases_the_account_and_keeps_no_e_mail_in_the_audit()
     event = session.add.call_args.args[0]
     assert event.new_values == {"anonymised": True}
     assert event.old_values is None
-    session.execute.assert_awaited_once()
+    # The refresh tokens are revoked, and so is the instant after which access tokens count.
+    assert session.execute.await_count == 2
+    assert user.anonymised_at == now

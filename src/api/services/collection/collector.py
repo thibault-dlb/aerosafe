@@ -58,6 +58,8 @@ class DataCollector:
         stored = await store.save(normalized.states)
         await store.close_stale_flights(started_at)
         await session.commit()
+        # Only now is the answer stored: the source may remember it.
+        response.acknowledge()
 
         return CollectionRunResult(
             started_at=started_at,

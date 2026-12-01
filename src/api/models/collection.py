@@ -26,14 +26,13 @@ def _state_count(column: str, comment: str) -> Mapped[int]:
 
 
 def _source_id(comment: str) -> Mapped[int]:
-    """The live source a row is about. The key 1 is DIRECT (OpenSky), the default of the column,
-    as on `AERONEF`: the rows written before adsb.fi existed are OpenSky ones."""
+    """The live source a row is about. It is always given: the column has no default (migrations
+    0065 and 0066), so a writer that forgets it fails instead of storing an OpenSky row."""
     return mapped_column(
         "ID_SOURCE_DONNEE",
         BigInteger,
         ForeignKey("R_SOURCE_DONNEE.ID", ondelete="RESTRICT"),
         nullable=False,
-        server_default=text("1"),
         comment=comment,
     )
 
@@ -90,7 +89,8 @@ class CollectionRun(TimestampMixin, Base):
         comment="Profil de collecte utilisé pendant le cycle.",
     )
     source_id: Mapped[int] = _source_id(
-        "Source collectée pendant le cycle : OpenSky (DIRECT, par défaut) ou adsb.fi (ADSBFI)."
+        "Source collectée pendant le cycle : OpenSky (DIRECT) ou adsb.fi (ADSBFI) ; "
+        "toujours donnée à l'insertion."
     )
     states_received: Mapped[int] = _state_count(
         "NB_ETATS_RECUS", "Nombre de vecteurs d'état reçus de la source."
@@ -143,7 +143,8 @@ class CollectionParameter(TimestampMixin, Base):
 
     id: Mapped[int] = primary_key("Identifiant technique de la ligne de paramètres.")
     source_id: Mapped[int] = _source_id(
-        "Collecte décrite par la ligne : OpenSky (DIRECT, par défaut) ou adsb.fi (ADSBFI)."
+        "Collecte décrite par la ligne : OpenSky (DIRECT) ou adsb.fi (ADSBFI) ; "
+        "toujours donnée à l'insertion."
     )
     is_paused: Mapped[bool] = mapped_column(
         "BL_EN_PAUSE",

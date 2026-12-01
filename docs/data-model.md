@@ -2,9 +2,9 @@
 
 Source: project sheet §4 to §6; specifications §VI.1.2, §VI.1.4, §VI.1.9 and §V.2 for the entity list; team decisions of 2026-11-03 (A-06, C-03, D-04, D-05, D-06, D-15, D-17, D-18); [decisions of 2026-11-06](#decisions-of-2026-11-06); collection decisions of 2026-11-09 in [open points](open-points.md#team-decisions-pending-confirmation).
 
-This is the logical schema derived from the [class diagram](uml/class-diagram.md). It follows the [database conventions](database-conventions.md). The SQL is in [schema.sql](../db/schema.sql).
+This is the logical schema derived from the [class diagram](uml/class-diagram.md). It follows the [database conventions](database-conventions.md). The SQL is the Alembic migrations in `src/api/database/migrations/`.
 
-**Status: draft for team review.** The schema is implemented by the SQLAlchemy models in `src/api/models/` and the Alembic migrations in `src/api/database/migrations/` (one table or reference list per migration, each with its `down`). These are now the source of truth. `schema.sql` stays as the reviewed design and is not applied as is. Once a migration is merged it is never changed: a correction is a new migration (conventions §9).
+**Status: draft for team review.** The schema is implemented by the SQLAlchemy models in `src/api/models/` and the Alembic migrations in `src/api/database/migrations/` (one table or reference list per migration, each with its `down`). These are the source of truth: the first design, a `db/schema.sql` that was never applied as it was written, has been removed so that two descriptions of the schema cannot disagree. Once a migration is merged it is never changed: a correction is a new migration (conventions §9).
 
 ## Tables
 
@@ -125,6 +125,7 @@ erDiagram
         bigint ID_ROLE FK
         timestamptz DT_ANONYMISATION
         boolean BL_MOT_DE_PASSE_PROVISOIRE
+        timestamptz DT_REVOCATION_SESSIONS
         boolean is_active
     }
     JETON_RAFRAICHISSEMENT {
@@ -248,7 +249,7 @@ Nothing is deleted physically while the project runs, with one exception decided
 | `EXECUTION_COLLECTE` | Collector, at the start of each cycle of its source, also when its collection is paused (status `SKIPPED`) | Collector, during its own cycle only: counts, credits left, status, errors, then `DT_FIN`, written last, after the rules evaluation. Once `DT_FIN` is set, nobody modifies the row | Nobody | One row per cycle: 2 880 a day for Île-de-France every 30 s, 720 for metropolitan France every 120 s, 17 280 for adsb.fi |
 | `PARAMETRE_COLLECTE` | Migrations, which insert one row per live source (not paused) | Supervisor, through the API, to pause or resume the collection of a source; the collector only reads it | Nobody | One row per live source, enforced by a unique index on `ID_SOURCE_DONNEE` |
 | `PARAMETRE_REJEU` | A migration, which inserts the single row (paused, never started) | Supervisor, through the API, to start, pause, resume or speed up the replay; the replay scheduler writes the last instant evaluated | Nobody | Exactly one row, enforced by a unique index on a constant |
-| `R_SOURCE_DONNEE` | Migrations, which insert `DIRECT` first (key 1, the default source of an aircraft), `REJEU`, then `ADSBFI` | Nobody | Nobody (`is_active`) | 3 rows |
+| `R_SOURCE_DONNEE` | Migrations, which insert `DIRECT` first (key 1), `REJEU`, then `ADSBFI`. `AERONEF`, `EXECUTION_COLLECTE` and `PARAMETRE_COLLECTE` have no default source (migrations `0064` to `0066`): a writer always gives it | Nobody | Nobody (`is_active`) | 3 rows |
 
 ## Deviation from the guide
 
@@ -357,6 +358,8 @@ Personal data is limited to `UTILISATEUR`: email address and password hash. A de
 
 A Supervisor who creates an account gives it a generated password: `BL_MOT_DE_PASSE_PROVISOIRE` stays true until its owner chooses their own (migration `0047`, 2026-11-14), and the API refuses everything else meanwhile. Anonymisation sets it back to false.
 
+`DT_REVOCATION_SESSIONS` (migration `0062`) is the instant the sessions of an account were last ended: a password change, a deactivation or an anonymisation. The refresh tokens are revoked, and the API refuses an access token issued before that instant, compared by the second so that the token of the session opened right after the change stays valid. NULL means no session was ever ended. Without it a signed access token kept working for its 15 minutes after the owner changed the password.
+
 The email address is not encrypted: this is an educational project with few accounts, and the password is already hashed.
 
 ## Decisions of 2026-11-06
@@ -378,4 +381,4 @@ The email address is not encrypted: this is an educational project with few acco
 |---|---|
 | `on_ground` | The team rules use it but the class diagram does not list it. Added here as `BL_AU_SOL`; the class diagram should be updated |
 | Default criticality per rule | The class diagram links criticality to the alert only. `REGLE.ID_CRITICITE` is added so the engine knows which criticality to copy |
-| Uppercase names | PostgreSQL folds unquoted names to lowercase, so `schema.sql` as written would create `r_role`, not `R_ROLE`. The conventions require uppercase, so the migrations and the models quote every uppercase name. Raw SQL must quote them too: `SELECT "CD_ROLE" FROM "R_ROLE"`. Technical names stay lowercase and unquoted |
+| Uppercase names | PostgreSQL folds unquoted names to lowercase, so an unquoted `CREATE TABLE R_ROLE` would create `r_role`, not `R_ROLE`. The conventions require uppercase, so the migrations and the models quote every uppercase name. Raw SQL must quote them too: `SELECT "CD_ROLE" FROM "R_ROLE"`. Technical names stay lowercase and unquoted |

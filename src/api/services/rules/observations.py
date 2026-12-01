@@ -58,23 +58,20 @@ class SnapshotReader:
 
     def ranked_query(self, now: datetime, mode: DataMode) -> Select:
         """The observations of the aircraft of the source heard in the window, ranked from the
-        latest for each aircraft.
+        latest for each aircraft. Only a replay reads this way: its window is a minute, so
+        ranking every row in it is cheap. A live window is long (30 minutes) and holds one row per
+        collection and aircraft, so it is read by `latest_query` instead.
 
-        Live, the window has no upper bound: `now` is the start of the collection, and the
-        contacts that collection stores can be later than it (the time of the request, or a
-        clock a few seconds ahead of ours). Excluding them would evaluate the rules on the
-        previous collection. In a replay, `now` is an instant of the past: the window is closed
-        at `now`, or every later point of the dataset would count as the latest one.
+        The window is closed at `now`: in a replay `now` is an instant of the past, or every
+        later point of the dataset would count as the latest one.
         """
-        window = self._silence_limit if mode.is_live else self._replay_silence_limit
         conditions = [
             Observation.deleted_at.is_(None),
             Aircraft.deleted_at.is_(None),
             mode.matches(Aircraft.source_id),
-            Observation.last_contact_at > now - window,
+            Observation.last_contact_at > now - self._replay_silence_limit,
+            Observation.last_contact_at <= now,
         ]
-        if not mode.is_live:
-            conditions.append(Observation.last_contact_at <= now)
         return (
             select(
                 Observation.aircraft_id,
@@ -91,23 +88,55 @@ class SnapshotReader:
             .where(*conditions)
         )
 
+    def latest_query(self, now: datetime, mode: DataMode) -> Select:
+        """The latest observation of each aircraft of a live source heard in the window.
+
+        One LATERAL subquery per aircraft, limited to one row: it walks the index
+        (ID_AERONEF, DT_DERNIER_CONTACT) backwards and stops at the first row, or at the bound of
+        the window for an aircraft that is no longer heard. The cost follows the number of
+        aircraft of the source, not the number of observations of the window, which at the 5 s
+        period of adsb.fi is 360 times larger.
+
+        The window has no upper bound: `now` is the start of the collection, and the contacts that
+        collection stores can be later than it (the time of the request, or a clock a few seconds
+        ahead of ours). Excluding them would evaluate the rules on the previous collection.
+        """
+        newest = (
+            select(*_sample_columns())
+            .where(
+                Observation.aircraft_id == Aircraft.id,
+                Observation.deleted_at.is_(None),
+                Observation.last_contact_at > now - self._silence_limit,
+            )
+            .order_by(Observation.last_contact_at.desc())
+            .limit(1)
+            .lateral("newest")
+        )
+        return (
+            select(Aircraft.id.label("aircraft_id"), Aircraft.icao24, newest)
+            .select_from(Aircraft)
+            .join(newest, true())
+            .where(Aircraft.deleted_at.is_(None), mode.matches(Aircraft.source_id))
+        )
+
     def recent_query(self, now: datetime, mode: DataMode = DataMode.OPENSKY) -> Select:
         """The observations the rules compare, for each aircraft heard in the window.
 
         Live, one row per aircraft: its latest observation, and in `previous_*` columns the
         observation of the same flight nearest to it and at least `MIN_GAP` back, the pair that
         R3 to R5 compare. The one just before would be too close at the 5 s period of adsb.fi.
-        It is found by one LATERAL subquery per aircraft, which walks the index
-        (ID_VOL, DT_DERNIER_CONTACT) backwards and stops at the first row.
+        Both are found by one LATERAL subquery per aircraft, which walks an index backwards and
+        stops at the first row (see `latest_query`; the previous one uses the index
+        (ID_VOL, DT_DERNIER_CONTACT)).
 
         In a replay the window is a minute, so every row in it is kept and `read` picks the
         previous observation itself.
         """
-        ranked = self.ranked_query(now, mode).subquery("ranked")
         if not mode.is_live:
+            ranked = self.ranked_query(now, mode).subquery("ranked")
             return select(ranked).order_by(ranked.c.aircraft_id, ranked.c.aircraft_rank)
 
-        latest = select(ranked).where(ranked.c.aircraft_rank == 1).subquery("latest")
+        latest = self.latest_query(now, mode).subquery("latest")
         previous = (
             select(*_sample_columns())
             .where(

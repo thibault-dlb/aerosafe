@@ -71,6 +71,15 @@ class User(PublicIdMixin, TimestampMixin, Base):
         server_default=true(),
         comment="Indique si le compte peut se connecter.",
     )
+    sessions_revoked_at: Mapped[datetime | None] = mapped_column(
+        "DT_REVOCATION_SESSIONS",
+        DateTime(timezone=True),
+        comment=(
+            "Instant où les sessions du compte ont été terminées (changement de mot de passe, "
+            "désactivation, anonymisation) : un jeton d'accès émis avant est refusé ; "
+            "NULL si aucune session n'a jamais été terminée."
+        ),
+    )
 
     must_change_password: Mapped[bool] = mapped_column(
         "BL_MOT_DE_PASSE_PROVISOIRE",

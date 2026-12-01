@@ -109,6 +109,59 @@ async def test_a_deactivated_account_loses_access_at_once(
     assert (await client.get("/me", headers=headers)).status_code == 401
 
 
+async def test_an_access_token_issued_before_the_sessions_ended_is_refused(
+    client: httpx.AsyncClient, store: FakeUserStore
+) -> None:
+    user = await store.seed("pilot@example.com")
+    now = datetime.now(UTC)
+    old = bearer(user.public_id, now=now - timedelta(seconds=30))
+    assert (await client.get("/me", headers=old)).status_code == 200
+
+    await store.revoke_user_tokens(user.id, now - timedelta(seconds=10))
+
+    assert (await client.get("/me", headers=old)).status_code == 401
+    assert (await client.get("/account", headers=old)).status_code == 401
+
+
+async def test_the_token_of_the_session_opened_after_the_end_of_the_others_is_valid(
+    client: httpx.AsyncClient, store: FakeUserStore
+) -> None:
+    user = await store.seed("pilot@example.com")
+    revoked = datetime.now(UTC) - timedelta(seconds=60)
+
+    await store.revoke_user_tokens(user.id, revoked)
+
+    # Issued at the very instant of the revocation, as the password change does, or later.
+    same = bearer(user.public_id, now=revoked)
+    later = bearer(user.public_id, now=revoked + timedelta(seconds=30))
+    assert (await client.get("/me", headers=same)).status_code == 200
+    assert (await client.get("/me", headers=later)).status_code == 200
+
+
+async def test_an_account_that_never_ended_its_sessions_keeps_all_its_tokens(
+    client: httpx.AsyncClient, store: FakeUserStore
+) -> None:
+    user = await store.seed("pilot@example.com")
+    long_ago = bearer(user.public_id, now=datetime.now(UTC) - timedelta(minutes=10))
+
+    assert user.sessions_revoked_at is None
+    assert (await client.get("/me", headers=long_ago)).status_code == 200
+
+
+async def test_a_reactivated_account_does_not_get_its_old_tokens_back(
+    client: httpx.AsyncClient, store: FakeUserStore
+) -> None:
+    user = await store.seed("pilot@example.com")
+    now = datetime.now(UTC)
+    old = bearer(user.public_id, now=now - timedelta(minutes=2))
+
+    user.is_active = False
+    await store.revoke_user_tokens(user.id, now - timedelta(minutes=1))
+    user.is_active = True
+
+    assert (await client.get("/me", headers=old)).status_code == 401
+
+
 async def test_a_provisional_password_blocks_every_route_but_the_password_ones(
     client: httpx.AsyncClient, store: FakeUserStore
 ) -> None:

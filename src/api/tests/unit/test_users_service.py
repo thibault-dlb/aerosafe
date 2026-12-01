@@ -192,6 +192,20 @@ class TestUpdate:
         assert other.role.code == RoleCode.SUPERVISOR
         assert other.is_active is True
 
+    @pytest.mark.parametrize("change", ["update", "anonymise"])
+    async def test_the_supervisors_are_locked_before_the_account_is(
+        self, store: FakeUserStore, service: UserService, change: str
+    ) -> None:
+        actor, other = await two_supervisors(store)
+
+        if change == "update":
+            await service.update(other.public_id, RoleCode.USER, None, caller(actor), NOW)
+        else:
+            await service.anonymise(other.public_id, caller(actor), NOW)
+
+        # Always this order, so two changes that wait for each other cannot deadlock.
+        assert store.locks == ["role SUPERVISOR", "account"]
+
     async def test_an_inactive_supervisor_can_be_demoted_freely(
         self, store: FakeUserStore, service: UserService
     ) -> None:
