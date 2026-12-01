@@ -27,6 +27,8 @@ import { ErrorMessages } from "@/services/ErrorMessages";
 import { FlightHistory } from "@/services/FlightHistory";
 import { ReplayTime } from "@/services/ReplayTime";
 import { AircraftPolling } from "@/services/AircraftPolling";
+import type { TrackStore } from "@/services/TrackStore";
+import { TrackStores } from "@/services/TrackStores";
 
 import { errorKey } from "../aircraft/errors";
 
@@ -47,6 +49,8 @@ export interface DashboardProps {
   collectionService?: CollectionService;
   /** Looks an aircraft up in the base, to open its record. Tests give their own. */
   aircraftService?: AircraftService;
+  /** What the browser recorded of the traffic of a source that is not collected. Tests give their own. */
+  trackStore?: TrackStore;
   /** Remembers whether the alerts panel is folded. Tests give their own. */
   alertsPanelPreference?: AlertsPanelPreference;
 }
@@ -61,6 +65,7 @@ export default function Dashboard({
   alertService,
   collectionService,
   aircraftService,
+  trackStore,
   alertsPanelPreference,
 }: DashboardProps) {
   const { t, language, mode } = usePreferences();
@@ -73,6 +78,7 @@ export default function Dashboard({
   const alerts = useMemo(() => alertService ?? new AlertService(), [alertService]);
   const collection = useMemo(() => collectionService ?? new CollectionService(), [collectionService]);
   const aircraftBase = useMemo(() => aircraftService ?? new AircraftService(), [aircraftService]);
+  const recorded = useMemo(() => trackStore ?? TrackStores.shared(), [trackStore]);
 
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [aircraft, setAircraft] = useState<Aircraft[] | null>(null);
@@ -170,7 +176,11 @@ export default function Dashboard({
     // The aircraft are read again at once when the preview starts or stops, instead of one period later.
   }, [refreshAircraft, aircraftMs, previewing]);
 
+  // Which following is the latest: a slow reading of a past one must not open its card after another.
+  const trackToken = useRef(0);
+
   const stopTracking = useCallback(() => {
+    trackToken.current += 1;
     setTrackedId(null);
     setTrackedAircraft(null);
     setFollowing(false);
@@ -185,11 +195,22 @@ export default function Dashboard({
 
   const track = useCallback(
     async (item: Aircraft) => {
+      const token = ++trackToken.current;
+      // A previewed aircraft is not in the base: its flight is what the recorder kept of it in the
+      // browser. The card opens once that is read, so it never shows an empty profile meanwhile.
+      let kept: FlightPoint[] = [];
+      if (previewingRef.current) {
+        try {
+          kept = FlightHistory.points(await recorded.observations(source, item.icao24, { limit: FlightHistory.LIMIT }));
+        } catch {
+          // The card still works without it: the line behind the aircraft grows from the reports that follow.
+        }
+        if (token !== trackToken.current) return;
+      }
       setTrackedId(item.id);
       setTrackedAircraft(item);
       setFollowing(true);
-      setHistory([]);
-      // A previewed aircraft is not in the base: its line starts now, from the reports that follow.
+      setHistory(kept);
       if (previewingRef.current) return;
       try {
         const points = await api.flightOf(item.id);
@@ -198,7 +219,7 @@ export default function Dashboard({
         // The card still works without the flight: the line behind the aircraft grows from now on.
       }
     },
-    [api],
+    [api, recorded, source],
   );
 
   /**

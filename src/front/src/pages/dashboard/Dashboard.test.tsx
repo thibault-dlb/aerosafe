@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -12,6 +12,8 @@ import { AlertsPanelPreference } from "@/services/AlertsPanelPreference";
 import { PreferenceStore } from "@/services/PreferenceStore";
 import type { CollectionService } from "@/services/CollectionService";
 import type { DashboardService } from "@/services/DashboardService";
+import { MemoryTrackStore } from "@/services/MemoryTrackStore";
+import type { TrackStore } from "@/services/TrackStore";
 import { renderInApp } from "@/test/app";
 import { fakeSession } from "@/test/auth";
 
@@ -51,13 +53,14 @@ function memoryPanelPreference(): AlertsPanelPreference {
 function renderDashboard(
   role: string,
   service: DashboardService = services(),
-  extra: { alerts?: AlertService; collection?: CollectionService; panel?: AlertsPanelPreference } = {},
+  extra: { alerts?: AlertService; collection?: CollectionService; panel?: AlertsPanelPreference; store?: TrackStore } = {},
 ) {
   renderInApp(
     <Dashboard
       service={service}
       alertService={extra.alerts}
       collectionService={extra.collection}
+      trackStore={extra.store ?? new MemoryTrackStore()}
       alertsPanelPreference={extra.panel ?? memoryPanelPreference()}
     />,
     { session: fakeSession("authenticated", role) },
@@ -234,6 +237,76 @@ describe("Dashboard", () => {
 
       await screen.findByRole("region", { name: "Aéronef suivi" });
       expect(service.flightOf).not.toHaveBeenCalled();
+    });
+
+    /** What the recorder kept of F-GKXA in the browser: three reports, climbing. */
+    async function recordedClimb() {
+      const store = new MemoryTrackStore();
+      for (const [minutes, altitude] of [
+        [-4, 3000],
+        [-2, 6000],
+        [0, 9000],
+      ]) {
+        const heard = new Date(T0.getTime() + minutes * 60_000);
+        await store.record("adsbfi", [new Aircraft("3c6444", "3c6444", "F-GKXA", null, null, heard, 48.7 + minutes / 100, 2.1, altitude, 90, false, 230)], heard.getTime());
+      }
+      return store;
+    }
+
+    async function follow(name: string) {
+      const search = await screen.findByRole("combobox", { name: "Suivre un aéronef" });
+      await waitFor(() => expect(screen.getByText(/Aperçu direct de adsb\.fi/)).toBeInTheDocument());
+      fireEvent.change(search, { target: { value: name } });
+      fireEvent.submit(search);
+    }
+
+    it("opens the card of a previewed aircraft with the flight the browser recorded, never an empty profile", async () => {
+      renderDashboard("USER", services({ load: vi.fn().mockResolvedValue(PREVIEWED) }), { store: await recordedClimb() });
+
+      await follow("f-gkxa");
+
+      const card = await screen.findByRole("region", { name: "Aéronef suivi" });
+      expect(card.querySelector("svg[role='img']")).toHaveAttribute("aria-label", expect.stringContaining("3 points"));
+      expect(screen.queryByText("Pas assez de points connus pour tracer le profil.")).not.toBeInTheDocument();
+    });
+
+    it("says there are not enough points when the browser recorded nothing of the aircraft", async () => {
+      renderDashboard("USER", services({ load: vi.fn().mockResolvedValue(PREVIEWED) }));
+
+      await follow("f-gkxa");
+
+      await screen.findByRole("region", { name: "Aéronef suivi" });
+      expect(screen.getByText("Pas assez de points connus pour tracer le profil.")).toBeInTheDocument();
+    });
+
+    it("still opens the card when the recorded flight cannot be read", async () => {
+      const broken = new MemoryTrackStore();
+      vi.spyOn(broken, "observations").mockRejectedValue(new Error("IndexedDB is refused"));
+      renderDashboard("USER", services({ load: vi.fn().mockResolvedValue(PREVIEWED) }), { store: broken });
+
+      await follow("f-gkxa");
+
+      expect(await screen.findByRole("region", { name: "Aéronef suivi" })).toHaveTextContent("F-GKXA");
+    });
+
+    it("keeps the card of the aircraft followed last when the flight of a former one is read late", async () => {
+      const second = new Aircraft("4ca123", "4ca123", "D-AIBD", null, null, T0, 48.9, 2.4, 9500, 80, false);
+      const store = new MemoryTrackStore();
+      let release: () => void = () => undefined;
+      vi.spyOn(store, "observations").mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve([]))));
+      renderDashboard("USER", services({ load: vi.fn().mockResolvedValue(PREVIEWED), trackedAircraft: vi.fn().mockResolvedValue([AIRCRAFT, second]) }), { store });
+
+      await follow("f-gkxa");
+      const search = screen.getByRole("combobox", { name: "Suivre un aéronef" });
+      fireEvent.change(search, { target: { value: "d-aibd" } });
+      fireEvent.submit(search);
+      const card = await screen.findByRole("region", { name: "Aéronef suivi" });
+      expect(card).toHaveTextContent("D-AIBD");
+
+      await act(async () => release());
+
+      expect(screen.getByRole("region", { name: "Aéronef suivi" })).toHaveTextContent("D-AIBD");
+      expect(screen.getByRole("region", { name: "Aéronef suivi" })).not.toHaveTextContent("F-GKXA");
     });
 
     async function followPreviewed(aircraftService: AircraftService) {
