@@ -101,6 +101,14 @@ describe("AircraftService", () => {
     expect(aircraft.hasPosition).toBe(true);
   });
 
+  it("previews the source it is asked for, whatever the one shown", async () => {
+    const { service, get } = serviceReturning([{ ...AIRCRAFT, id: "3c6444" }]);
+
+    await service.preview("opensky");
+
+    expect(get).toHaveBeenCalledWith("/v1/aircraft/preview?source=opensky");
+  });
+
   it("accepts an aircraft sent without its heading or ground state", () => {
     const old: AircraftJson = { ...AIRCRAFT };
     delete old.heading;

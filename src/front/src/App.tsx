@@ -4,13 +4,16 @@ import { router } from "./AppRoute";
 import AuthProvider from "./providers/AuthProvider";
 import PreferencesProvider from "./providers/PreferencesProvider";
 import ToastProvider from "./providers/ToastProvider";
+import TrafficRecorderProvider from "./providers/TrafficRecorderProvider";
 
 export default function App() {
   return (
     <PreferencesProvider>
       <AuthProvider>
         <ToastProvider>
-          <RouterProvider router={router} />
+          <TrafficRecorderProvider>
+            <RouterProvider router={router} />
+          </TrafficRecorderProvider>
         </ToastProvider>
       </AuthProvider>
     </PreferencesProvider>

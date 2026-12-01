@@ -1,6 +1,7 @@
 import { Aircraft, type AircraftJson, Observation, type ObservationJson } from "@/models/Aircraft";
 import { Flight, FlightDetail, type FlightDetailJson, type FlightSummaryJson } from "@/models/Flight";
 import { ApiClient } from "@/services/ApiClient";
+import type { LiveSource } from "@/services/CollectionService";
 import { DataModeService } from "@/services/DataModeService";
 
 /** Geographic search area, in degrees. */
@@ -72,10 +73,11 @@ export class AircraftService {
   /**
    * The traffic of the live source as it is now, read from the source itself and stored nowhere: for a
    * source whose collection is off. The aircraft have no flight and no history, and their `id` is their
-   * ICAO24 address.
+   * ICAO24 address. Without `source`, the one that is shown.
    */
-  async preview(): Promise<Aircraft[]> {
-    const json = await this.client.get<AircraftJson[]>(`/v1/aircraft/preview${this.modes.withSource("")}`);
+  async preview(source?: LiveSource): Promise<Aircraft[]> {
+    const query = source ? `?source=${source}` : this.modes.withSource("");
+    const json = await this.client.get<AircraftJson[]>(`/v1/aircraft/preview${query}`);
     return json.map((item) => Aircraft.fromJson(item));
   }
 
