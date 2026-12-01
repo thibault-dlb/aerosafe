@@ -41,6 +41,7 @@ class FakeDashboard(DashboardService):
         self.calls: list[tuple[str, DataMode | None, datetime | None]] = []
         self.collection_sources: list[DataMode] = []
         self.collection_periods: list[int] = []
+        self.collection_flags: list[tuple[bool, bool, int | None]] = []
 
     async def overview(  # type: ignore[override]
         self,
@@ -66,6 +67,9 @@ class FakeDashboard(DashboardService):
     ) -> CollectionSummary:
         self.calls.append(("collection", None, None))
         self.collection_sources.append(source)
+        self.collection_flags.append(
+            (enabled, running, profile.period_seconds if profile else None)
+        )
         return COLLECTION
 
     async def statistics(
@@ -211,3 +215,44 @@ async def test_a_replay_shows_the_adsbfi_collection(
     await api.get("/api/v1/dashboard", params={"source": "replay"})
 
     assert dashboard.collection_sources == [DataMode.ADSBFI]
+
+
+async def test_the_collection_alone_is_asked_without_the_figures(
+    api: httpx.AsyncClient, dashboard: FakeDashboard
+) -> None:
+    response = await api.get("/api/v1/dashboard/collection", params={"source": "opensky"})
+
+    assert response.status_code == 200
+    assert response.json()["enabled"] is True
+    assert "counters" not in response.json()
+    # No overview: the alerts and the figures were not read.
+    assert dashboard.calls == [("collection", None, None)]
+    assert dashboard.collection_sources == [DataMode.OPENSKY]
+    assert dashboard.collection_flags == [(False, False, 30)]
+
+
+async def test_the_collection_of_adsbfi_is_the_default_one(
+    api: httpx.AsyncClient, dashboard: FakeDashboard
+) -> None:
+    await api.get("/api/v1/dashboard/collection")
+
+    assert dashboard.collection_sources == [DataMode.ADSBFI]
+    assert dashboard.collection_flags == [(False, False, 5)]
+
+
+async def test_the_replay_has_no_collection_to_ask_about(api: httpx.AsyncClient) -> None:
+    response = await api.get("/api/v1/dashboard/collection", params={"source": "replay"})
+
+    assert response.status_code == 422
+
+
+async def test_an_unknown_source_is_refused(api: httpx.AsyncClient) -> None:
+    response = await api.get("/api/v1/dashboard/collection", params={"source": "live"})
+
+    assert response.status_code == 422
+
+
+async def test_the_collection_alone_needs_an_authenticated_caller(
+    client: httpx.AsyncClient,
+) -> None:
+    assert (await client.get("/api/v1/dashboard/collection")).status_code == 401
