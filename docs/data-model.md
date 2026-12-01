@@ -249,7 +249,7 @@ Nothing is deleted physically while the project runs, with one exception decided
 | `EXECUTION_COLLECTE` | Collector, at the start of each cycle of its source, also when its collection is paused (status `SKIPPED`) | Collector, during its own cycle only: counts, credits left, status, errors, then `DT_FIN`, written last, after the rules evaluation. Once `DT_FIN` is set, nobody modifies the row | Nobody | One row per cycle: 2 880 a day for Île-de-France every 30 s, 720 for metropolitan France every 120 s, 17 280 for adsb.fi |
 | `PARAMETRE_COLLECTE` | Migrations, which insert one row per live source (not paused) | Supervisor, through the API, to pause or resume the collection of a source; the collector only reads it | Nobody | One row per live source, enforced by a unique index on `ID_SOURCE_DONNEE` |
 | `PARAMETRE_REJEU` | A migration, which inserts the single row (paused, never started) | Supervisor, through the API, to start, pause, resume or speed up the replay; the replay scheduler writes the last instant evaluated | Nobody | Exactly one row, enforced by a unique index on a constant |
-| `R_SOURCE_DONNEE` | Migrations, which insert `DIRECT` first (key 1, the default source of an aircraft), `REJEU`, then `ADSBFI` | Nobody | Nobody (`is_active`) | 3 rows |
+| `R_SOURCE_DONNEE` | Migrations, which insert `DIRECT` first (key 1), `REJEU`, then `ADSBFI`. `AERONEF`, `EXECUTION_COLLECTE` and `PARAMETRE_COLLECTE` have no default source (migrations `0064` to `0066`): a writer always gives it | Nobody | Nobody (`is_active`) | 3 rows |
 
 ## Deviation from the guide
 

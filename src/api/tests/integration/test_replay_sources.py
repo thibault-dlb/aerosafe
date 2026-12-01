@@ -78,8 +78,19 @@ async def rule(session: AsyncSession, code: str) -> Rule:
 
 
 class TestSourceOfTheAircraft:
-    async def test_a_new_aircraft_is_live_by_default(self, session: AsyncSession) -> None:
-        aircraft = Aircraft(icao24=icao24())
+    async def test_an_aircraft_cannot_be_written_without_its_source(
+        self, session: AsyncSession
+    ) -> None:
+        # The default that made every new aircraft an OpenSky one was dropped (migration 0064).
+        with pytest.raises(IntegrityError, match="ID_SOURCE_DONNEE"):
+            async with session.begin_nested():
+                session.add(Aircraft(icao24=icao24()))
+                await session.flush()
+
+    async def test_an_aircraft_keeps_the_source_it_was_given(
+        self, session: AsyncSession, direct_source: int
+    ) -> None:
+        aircraft = Aircraft(icao24=icao24(), source_id=direct_source)
         session.add(aircraft)
         await session.flush()
 
@@ -90,10 +101,10 @@ class TestSourceOfTheAircraft:
         assert source == "DIRECT"
 
     async def test_a_live_and_a_replayed_aircraft_can_share_an_address(
-        self, session: AsyncSession
+        self, session: AsyncSession, direct_source: int
     ) -> None:
         code = icao24()
-        live = Aircraft(icao24=code)
+        live = Aircraft(icao24=code, source_id=direct_source)
         session.add(live)
         await session.flush()
 
@@ -102,15 +113,15 @@ class TestSourceOfTheAircraft:
         assert replay != live.id
 
     async def test_two_aircraft_of_the_same_source_cannot_share_an_address(
-        self, session: AsyncSession
+        self, session: AsyncSession, direct_source: int
     ) -> None:
         code = icao24()
-        session.add(Aircraft(icao24=code))
+        session.add(Aircraft(icao24=code, source_id=direct_source))
         await session.flush()
 
         with pytest.raises(IntegrityError):
             async with session.begin_nested():
-                session.add(Aircraft(icao24=code))
+                session.add(Aircraft(icao24=code, source_id=direct_source))
                 await session.flush()
 
     async def test_the_collector_still_finds_its_own_aircraft_by_address(
@@ -201,9 +212,9 @@ class TestRulesInAReplay:
         ).all() == []
 
     async def test_a_replay_evaluation_never_ends_a_live_episode(
-        self, session: AsyncSession
+        self, session: AsyncSession, direct_source: int
     ) -> None:
-        live = Aircraft(icao24=icao24())
+        live = Aircraft(icao24=icao24(), source_id=direct_source)
         session.add(live)
         await session.flush()
         r3 = await rule(session, "R3")
@@ -372,9 +383,9 @@ class TestStore:
         assert after.episode_ended_at == after.triggered_at
 
     async def test_a_restart_leaves_the_alerts_of_live_aircraft_alone(
-        self, session: AsyncSession
+        self, session: AsyncSession, direct_source: int
     ) -> None:
-        live = Aircraft(icao24=icao24())
+        live = Aircraft(icao24=icao24(), source_id=direct_source)
         session.add(live)
         await session.flush()
         r3 = await rule(session, "R3")

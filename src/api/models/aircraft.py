@@ -1,4 +1,4 @@
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from core.models import (
@@ -49,11 +49,11 @@ class Aircraft(PublicIdMixin, TimestampMixin, Base):
         BigInteger,
         ForeignKey("R_SOURCE_DONNEE.ID", ondelete="RESTRICT"),
         nullable=False,
-        # The key 1 is DIRECT, inserted first by the migration that creates the column.
-        server_default=text("1"),
+        # No default (migration 0064): the source is always given, `DataMode.source_id()`.
         comment=(
-            "Source de l'aéronef : collecte OpenSky en direct (DIRECT, par défaut), "
-            "collecte adsb.fi en direct (ADSBFI) ou trafic historique rejoué (REJEU)."
+            "Source de l'aéronef : collecte OpenSky en direct (DIRECT), "
+            "collecte adsb.fi en direct (ADSBFI) ou trafic historique rejoué (REJEU) ; "
+            "toujours donnée à l'insertion."
         ),
     )
     registration: Mapped[str | None] = mapped_column(

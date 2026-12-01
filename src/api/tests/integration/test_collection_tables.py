@@ -18,6 +18,8 @@ async def _id_of(session: AsyncSession, model: type, code: str) -> int:
 
 
 async def _new_run(session: AsyncSession, **values: object) -> CollectionRun:
+    # No table gives a source by default any more (migrations 0064 to 0066).
+    values.setdefault("source_id", await _id_of(session, DataSource, "DIRECT"))
     run = CollectionRun(
         started_at=datetime.now(UTC),
         status_id=await _id_of(session, CollectionStatus, "SUCCESS"),
@@ -76,11 +78,27 @@ async def test_collection_parameter_rejects_a_second_row_for_a_source(
         await session.flush()
 
 
-async def test_collection_run_defaults_to_the_opensky_source(session: AsyncSession) -> None:
-    run = await _new_run(session)
-    await session.refresh(run)
+async def test_collection_run_cannot_be_written_without_its_source(
+    session: AsyncSession,
+) -> None:
+    run = CollectionRun(
+        started_at=datetime.now(UTC),
+        status_id=await _id_of(session, CollectionStatus, "SUCCESS"),
+        profile_id=await _id_of(session, CollectionProfile, "ILE_DE_FRANCE"),
+    )
+    session.add(run)
 
-    assert run.source_id == await _id_of(session, DataSource, "DIRECT")
+    with pytest.raises(IntegrityError, match="ID_SOURCE_DONNEE"):
+        await session.flush()
+
+
+async def test_collection_parameter_cannot_be_written_without_its_source(
+    session: AsyncSession,
+) -> None:
+    session.add(CollectionParameter(is_paused=False))
+
+    with pytest.raises(IntegrityError, match="ID_SOURCE_DONNEE"):
+        await session.flush()
 
 
 async def test_application_user_can_pause_the_collection(session: AsyncSession) -> None:
