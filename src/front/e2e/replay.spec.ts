@@ -41,11 +41,11 @@ test("the replay is off until the user chooses it, and the choice is kept", asyn
   await expect(page.getByRole("button", { name: "adsb.fi" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("region", { name: "Rejeu du trafic historique" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Rejeu" }).click();
+  await page.getByRole("button", { name: "Rejeu", exact: true }).click();
 
   await expect(page.getByRole("region", { name: "Rejeu du trafic historique" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Rejeu" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Rejeu", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("region", { name: "Rejeu du trafic historique" })).toBeVisible();
 });
 
@@ -54,7 +54,7 @@ test("the player says so when the clock cannot be read", async ({ page }) => {
   await page.route("**/api/v1/replay**", (route) => route.fulfill({ status: 500, json: { detail: "broken" } }));
   await page.goto("/aircraft");
 
-  await page.getByRole("button", { name: "Rejeu" }).click();
+  await page.getByRole("button", { name: "Rejeu", exact: true }).click();
 
   const player = page.getByRole("region", { name: "Rejeu du trafic historique" });
   await expect(player.getByRole("alert")).toContainText("L'horloge de rejeu est injoignable");
@@ -66,7 +66,7 @@ test("the replay player shows the simulated time, and pauses and resumes the clo
   await openSession(page);
   await mockClock(page);
   await page.goto("/aircraft");
-  await page.getByRole("button", { name: "Rejeu" }).click();
+  await page.getByRole("button", { name: "Rejeu", exact: true }).click();
   const bar = page.getByRole("region", { name: "Rejeu du trafic historique" });
 
   await expect(bar.locator("time")).toContainText("15:00:00 UTC");
@@ -83,7 +83,7 @@ test("the speed of the replay can be changed", async ({ page }) => {
   await openSession(page);
   await mockClock(page);
   await page.goto("/aircraft");
-  await page.getByRole("button", { name: "Rejeu" }).click();
+  await page.getByRole("button", { name: "Rejeu", exact: true }).click();
   const speeds = page.getByRole("group", { name: "Vitesse" });
   await expect(speeds.getByRole("button", { name: "×10" })).toHaveAttribute("aria-pressed", "true");
 
@@ -97,7 +97,7 @@ test("going back to the live data hides the replay player", async ({ page }) => 
   await openSession(page);
   await mockClock(page);
   await page.goto("/aircraft");
-  await page.getByRole("button", { name: "Rejeu" }).click();
+  await page.getByRole("button", { name: "Rejeu", exact: true }).click();
   await expect(page.getByRole("region", { name: "Rejeu du trafic historique" })).toBeVisible();
 
   await page.getByRole("button", { name: "adsb.fi" }).click();
@@ -118,7 +118,7 @@ test("every request carries the source shown", async ({ page }) => {
   await page.goto("/dashboard");
   await expect.poll(() => sources.length).toBeGreaterThan(0);
   expect(sources[0]).toBe("adsbfi");
-  await page.getByRole("button", { name: "Rejeu" }).click();
+  await page.getByRole("button", { name: "Rejeu", exact: true }).click();
   await expect.poll(() => sources.includes("replay")).toBe(true);
   await page.getByRole("button", { name: "OpenSky" }).click();
   await expect.poll(() => sources.at(-1)).toBe("opensky");
@@ -130,7 +130,7 @@ test("the replay player does not make the page scroll sideways on a phone", asyn
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/aircraft");
 
-  await page.getByRole("button", { name: "Rejeu" }).click();
+  await page.getByRole("button", { name: "Rejeu", exact: true }).click();
   await expect(page.getByRole("region", { name: "Rejeu du trafic historique" })).toBeVisible();
 
   const overflow = await page.evaluate(
@@ -145,7 +145,7 @@ test("the replay player floats at the bottom of the page, and opens the choice o
   await page.goto("/aircraft");
   const top = await page.getByRole("heading", { level: 1 }).boundingBox();
 
-  await page.getByRole("button", { name: "Rejeu" }).click();
+  await page.getByRole("button", { name: "Rejeu", exact: true }).click();
   const player = page.getByRole("region", { name: "Rejeu du trafic historique" });
   await expect(player.locator("time")).toBeVisible();
 

@@ -59,7 +59,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Set up uv and Python
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           # Same Python version as src/api/Dockerfile.
           python-version: "3.11"
@@ -103,7 +103,7 @@ jobs:
 
       # Same pnpm and Node versions as src/front/Dockerfile.
       - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 12
 
@@ -163,7 +163,7 @@ jobs:
           docker compose exec -T api /app/.venv/bin/alembic check
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 12
 
