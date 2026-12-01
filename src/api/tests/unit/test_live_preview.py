@@ -41,6 +41,8 @@ class FakeAdsbFi(AdsbFiClient):
     """Answers one outcome after the other, the last one for good."""
 
     def __init__(self, *outcomes: Any) -> None:
+        # The connection is never used: `fetch_aircraft` is replaced below.
+        super().__init__(httpx.AsyncClient(), "https://adsbfi.invalid/api")
         self.outcomes = list(outcomes)
         self.calls = 0
 
@@ -54,6 +56,8 @@ class FakeAdsbFi(AdsbFiClient):
 
 class FakeOpenSky(OpenSkyClient):
     def __init__(self, response: StatesResponse) -> None:
+        # The connection is never used: `fetch_states` is replaced below.
+        super().__init__(httpx.AsyncClient(), "https://opensky.invalid/api")
         self.response = response
         self.boxes: list[BoundingBox] = []
 
