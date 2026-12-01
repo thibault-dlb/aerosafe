@@ -5,6 +5,7 @@ import type { Area } from "@/services/AircraftService";
 import type { Zone } from "@/services/Basemap";
 import { MapService } from "@/services/MapService";
 import { TrafficLayer } from "@/services/TrafficLayer";
+import { ZoneKey } from "@/services/ZoneKey";
 
 import styles from "./AircraftMap.module.css";
 
@@ -65,8 +66,11 @@ export default function TrafficMap({
   const service = useRef<MapService | null>(null);
   const layer = useRef<TrafficLayer | null>(null);
   // The latest values, so a new function on each render does not restart the layer.
-  const latest = useRef({ clock, onPick, onUserMove, bounds });
-  latest.current = { clock, onPick, onUserMove, bounds };
+  const latest = useRef({ clock, onPick, onUserMove, bounds, zone });
+  latest.current = { clock, onPick, onUserMove, bounds, zone };
+  // The API gives new objects on each refresh: the view is framed again only when the area changes.
+  const boundsKey = ZoneKey.of(bounds);
+  const zoneKey = ZoneKey.of(zone);
 
   useEffect(() => {
     const map = new MapService();
@@ -100,9 +104,14 @@ export default function TrafficMap({
   };
 
   useEffect(() => {
-    service.current?.showZone(zone);
-    fit(bounds);
-  }, [zone, bounds]);
+    service.current?.showZone(latest.current.zone);
+  }, [zoneKey]);
+
+  // The map is framed on the area when it appears and when the area changes, never on a refresh
+  // that gives the same area again: that would undo the zoom of the user.
+  useEffect(() => {
+    fit(latest.current.bounds);
+  }, [boundsKey]);
 
   useImperativeHandle(
     ref,
