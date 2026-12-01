@@ -33,7 +33,7 @@ docker compose up --build
 
 The application is then available at `http://localhost:8888`. The API documentation is at `http://localhost:8888/api/docs`.
 
-The API does not reload when you edit its code: restart it with `docker compose restart api`, or set `UVICORN_EXTRA_ARGS=--reload` in `.env` while you develop.
+The API does not reload when you edit its code: restart it with `docker compose restart api`, or set `UVICORN_EXTRA_ARGS=--reload` in `.env` while you develop. PostgreSQL is published on `127.0.0.1:5432` only, so a tool such as `psql` or `pg_dump` on this machine reaches it, and the network does not.
 
 ## Development without containers
 
