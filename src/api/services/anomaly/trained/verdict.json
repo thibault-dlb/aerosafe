@@ -1,0 +1,132 @@
+{
+  "version": "2026-12-07",
+  "clues": [
+    "altitude_largest_rate",
+    "altitude_reversal",
+    "altitude_persistence",
+    "altitude_follow_through",
+    "altitude_sharpness",
+    "altitude_large_steps",
+    "altitude_rejected",
+    "altitude_breaks",
+    "speed_largest_rate",
+    "speed_reversal",
+    "speed_persistence",
+    "speed_follow_through",
+    "speed_sharpness",
+    "speed_large_steps",
+    "speed_rejected",
+    "speed_breaks",
+    "heading_largest_rate",
+    "heading_reversal",
+    "heading_persistence",
+    "heading_follow_through",
+    "heading_sharpness",
+    "heading_large_steps",
+    "heading_rejected",
+    "heading_breaks",
+    "speed_gap",
+    "speed_gap_at_jump",
+    "heading_gap",
+    "heading_gap_at_jump",
+    "position_jump",
+    "positions_known",
+    "report_interval",
+    "seconds_after",
+    "altitude",
+    "speed"
+  ],
+  "error_above": 0.8,
+  "real_below": 0.2,
+  "training_cases": 400004,
+  "metrics": {
+    "test_data": "errors and manoeuvres added to flights of August 2022",
+    "test_cases": 50001,
+    "physics_only_accuracy": 0.799,
+    "gradient_boosting_accuracy": 0.959,
+    "accuracy": 0.957,
+    "decided": 0.911,
+    "accuracy_when_decided": 0.991,
+    "real_called_error": 0.007,
+    "error_called_real": 0.01,
+    "by_case": {
+      "1s_afterwards": {
+        "accuracy": 0.995,
+        "decided": 0.995,
+        "accuracy_when_decided": 0.997,
+        "real_called_error": 0.003,
+        "error_called_real": 0.003
+      },
+      "1s_while_it_happens": {
+        "accuracy": 0.992,
+        "decided": 0.986,
+        "accuracy_when_decided": 0.997,
+        "real_called_error": 0.003,
+        "error_called_real": 0.004
+      },
+      "5s_afterwards": {
+        "accuracy": 0.992,
+        "decided": 0.989,
+        "accuracy_when_decided": 0.996,
+        "real_called_error": 0.004,
+        "error_called_real": 0.004
+      },
+      "5s_while_it_happens": {
+        "accuracy": 0.969,
+        "decided": 0.949,
+        "accuracy_when_decided": 0.989,
+        "real_called_error": 0.003,
+        "error_called_real": 0.019
+      },
+      "30s_afterwards": {
+        "accuracy": 0.914,
+        "decided": 0.82,
+        "accuracy_when_decided": 0.97,
+        "real_called_error": 0.028,
+        "error_called_real": 0.021
+      },
+      "30s_while_it_happens": {
+        "accuracy": 0.716,
+        "decided": 0.348,
+        "accuracy_when_decided": 0.948,
+        "real_called_error": 0.015,
+        "error_called_real": 0.022
+      }
+    },
+    "real_triggers_every_second": {
+      "R3": {
+        "triggers": 1523,
+        "measurement_error": 0.89,
+        "real": 0.022
+      },
+      "R4": {
+        "triggers": 180,
+        "measurement_error": 0.506,
+        "real": 0.356
+      },
+      "R5": {
+        "triggers": 18,
+        "measurement_error": 0.889,
+        "real": 0.056
+      }
+    },
+    "real_triggers_every_5s": {
+      "R3": {
+        "triggers": 3363,
+        "measurement_error": 0.906,
+        "real": 0.011
+      },
+      "R4": {
+        "triggers": 559,
+        "measurement_error": 0.259,
+        "real": 0.648
+      },
+      "R5": {
+        "triggers": 79,
+        "measurement_error": 0.873,
+        "real": 0.0
+      }
+    }
+  },
+  "sha256": "1819de53d1557201c7ee54f4dd292e3f19624349a176bce07db29892415ea9c5"
+}
