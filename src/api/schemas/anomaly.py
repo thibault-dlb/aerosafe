@@ -1,0 +1,95 @@
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+
+class DetectionModelOut(Frozen):
+    """The model that scores the traffic."""
+
+    version: str
+    algorithm: str
+    data_from: datetime = Field(description="Start of the period of the training data")
+    data_to: datetime = Field(description="End of the period of the training data")
+    windows: int = Field(description="Number of flight windows used for the training")
+    metrics: dict[str, Any] = Field(description="Results measured on data kept for the test")
+
+
+class AnomalyStatusOut(Frozen):
+    available: bool = Field(description="Whether a trained model is loaded")
+    model: DetectionModelOut | None = None
+    verdict_metrics: dict[str, Any] | None = Field(
+        default=None, description="Results of the classifier of measurement errors"
+    )
+    threshold: float | None = Field(default=None, description="Score above which `IA` alerts")
+    rule_active: bool = False
+
+
+class ScoreOut(Frozen):
+    at: datetime = Field(description="Instant of the last report of the scored window")
+    score: float = Field(description="0 to 100: share of ordinary windows less unusual than this")
+    factor: str = Field(description="VERTICAL, SPEED, HEADING or PROFILE")
+
+
+class FlightScoresOut(Frozen):
+    flight_id: str
+    threshold: float | None = None
+    items: list[ScoreOut]
+
+
+class RuleCountOut(Frozen):
+    """Alerts of one rule over the period, with what the AI module thinks of their data."""
+
+    rule_code: str
+    alerts: int
+    probable_errors: int = 0
+    real: int = 0
+    unsure: int = 0
+
+
+class OverlapOut(Frozen):
+    """How the model and the movement rules (R3 to R5) agree: two alerts of the same aircraft
+    within `tolerance_seconds` of each other are about the same situation."""
+
+    tolerance_seconds: int
+    both: int = Field(description="Model alerts that a movement rule also raised")
+    ai_only: int = Field(description="Model alerts without a movement rule")
+    rules_only: int = Field(description="Movement rule alerts without a model alert")
+    rules_only_errors: int = Field(
+        description="Among them, those judged probable measurement errors"
+    )
+
+
+class ScoreBinOut(Frozen):
+    lower: float
+    upper: float
+    count: int
+
+
+class AnomalyOut(Frozen):
+    """The most unusual moment of a flight over the period."""
+
+    aircraft_id: str
+    icao24: str
+    flight_id: str
+    at: datetime
+    score: float
+    factor: str
+
+
+class ComparisonOut(Frozen):
+    """UC-07: the rules and the model over the same period and the same traffic."""
+
+    start: datetime
+    end: datetime
+    threshold: float | None
+    scored_windows: int
+    scored_aircraft: int
+    rules: list[RuleCountOut]
+    overlap: OverlapOut
+    histogram: list[ScoreBinOut]
+    top: list[AnomalyOut]

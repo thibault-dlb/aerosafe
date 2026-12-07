@@ -17,6 +17,7 @@ def test_every_work_package_has_a_router() -> None:
         "/flights",
         "/rules",
         "/alerts",
+        "/anomalies",
         "/dashboard",
         "/collection",
         "/replay",
