@@ -34,6 +34,7 @@ This table lists what has been chosen so far. Check each licence against the exa
 | Loguru | Logging | see `src/api/uv.lock` | MIT |
 | uv | Python package manager | `TBD` | Apache-2.0 or MIT |
 | DuckDB | Reads the Parquet files of the PRC Data Challenge 2024 during the historical import | see `src/api/uv.lock` | MIT |
+| NumPy | Applies the anomaly model to the trajectories | see `src/api/uv.lock` | BSD-3-Clause |
 | greenlet | Lets SQLAlchemy run its asynchronous sessions in the tests | see `src/api/uv.lock` | MIT AND PSF-2.0 |
 | React Router | Frontend routing | see `src/front/pnpm-lock.yaml` | MIT |
 | React DOM, @vitejs/plugin-react | Rendering and Vite integration of React | see `src/front/pnpm-lock.yaml` | MIT |
