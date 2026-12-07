@@ -3,6 +3,7 @@
 It is made of one or more members, trained with `scripts/ai/` on windows of ordinary flights:
 - a *reconstruction* network rebuilds a window (or guesses its last steps); what it cannot
   rebuild is unlike anything it learnt;
+- a *probabilistic* one also says how sure it is, and a deviation counts against that;
 - *extremes* measures how far the statistics of the window are from their usual values.
 
 Their errors are combined into one, then turned into a score from 0 to 100: the share of the
@@ -28,6 +29,8 @@ from services.anomaly.network import Network
 
 # Statistics per channel in `summarise`, before the context.
 STATISTICS_PER_CHANNEL = 4
+# Bounds of the log variance a probabilistic network announces, as in its training.
+LOG_VARIANCE = (-6.0, 6.0)
 # Another quantity this close to the first one: no single quantity explains the score.
 SHARED_BLAME = 0.8
 
@@ -90,13 +93,24 @@ class Reconstruction:
         self.top = top
         self.scale = scale
 
+    def squared(self, table: np.ndarray) -> np.ndarray:
+        """The squared error of each value the network gives back."""
+        return (self.network.forward(table[:, self.inputs]) - table[:, self.targets]) ** 2
+
     def parts(self, windows: Windows, table: np.ndarray) -> np.ndarray:
-        squared = (self.network.forward(table[:, self.inputs]) - table[:, self.targets]) ** 2
-        squared = squared.reshape(len(windows), len(CHANNELS), -1)
+        squared = self.squared(table).reshape(len(windows), len(CHANNELS), -1)
         if self.top:
             squared = np.sort(squared, axis=2)[:, :, -self.top :]
         channels = squared.mean(axis=2) / self.channel_scale / self.scale
         return np.column_stack([channels, np.zeros(len(windows))])
+
+
+class Probabilistic(Reconstruction):
+    """The network gives each value, then the logarithm of the variance it expects of it."""
+
+    def squared(self, table: np.ndarray) -> np.ndarray:
+        mean, log_variance = np.split(self.network.forward(table[:, self.inputs]), 2, axis=1)
+        return (mean - table[:, self.targets]) ** 2 * np.exp(-np.clip(log_variance, *LOG_VARIANCE))
 
 
 class Extremes:
@@ -176,8 +190,9 @@ class AnomalyModel:
             if key.startswith(f"{name}_")
         }
         scale = float(description["scale"])
-        if description["kind"] == "reconstruction":
-            return Reconstruction(
+        networks = {"reconstruction": Reconstruction, "probabilistic": Probabilistic}
+        if description["kind"] in networks:
+            return networks[description["kind"]](
                 Network.from_arrays(own),
                 own["inputs"],
                 own["targets"],

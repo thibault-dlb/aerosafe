@@ -122,6 +122,26 @@ def test_the_members_are_combined(combine: str, error: float) -> None:
     assert assessment.factor is Factor.HEADING
 
 
+def test_a_deviation_counts_against_the_doubt_the_network_announces() -> None:
+    def assessed(log_variance: float) -> float:
+        arrays = {
+            "net_weight_0": np.zeros((180, support.COLUMNS), dtype=np.float32),
+            "net_bias_0": np.concatenate([np.zeros(90), np.full(90, log_variance)]),
+            "net_inputs": np.arange(support.COLUMNS),
+            "net_targets": np.arange(90),
+            "net_channel_scale": np.ones(3, dtype=np.float32),
+        }
+        members = [{"name": "net", "kind": "probabilistic", "top": 3, "scale": 1.0}]
+        description = support.anomaly_description(members=members) | {"sha256": ""}
+        loaded = AnomalyModel.load(Artifact(description, support.anomaly_arrays() | arrays))
+        return loaded.assess(windows(turn=6.0))[0].error
+
+    assert assessed(0.0) == pytest.approx(36.0)
+    assert assessed(float(np.log(4.0))) == pytest.approx(9.0)
+    # The announced variance is bounded.
+    assert assessed(50.0) == pytest.approx(36.0 * np.exp(-6.0))
+
+
 @pytest.mark.parametrize(
     "changes",
     [
