@@ -1,0 +1,163 @@
+{
+  "version": "2026-12-07-10x30",
+  "algorithm": "mean of probabilistic forecaster 6 + probabilistic forecaster 12 + probabilistic autoencoder 4",
+  "data_from": "2022-01-01T00:00:00+00:00",
+  "data_to": "2022-12-31T23:59:59+00:00",
+  "windows": 1436154,
+  "spec": {
+    "step_seconds": 10,
+    "steps": 30,
+    "max_gap_seconds": 60,
+    "min_turn_speed": 50.0
+  },
+  "clip": 12.0,
+  "combine": "mean",
+  "members": [
+    {
+      "name": "member0",
+      "kind": "probabilistic",
+      "top": 0,
+      "scale": 9.311502456665039
+    },
+    {
+      "name": "member1",
+      "kind": "probabilistic",
+      "top": 0,
+      "scale": 7.316560745239258
+    },
+    {
+      "name": "member2",
+      "kind": "probabilistic",
+      "top": 0,
+      "scale": 2.4500529766082764
+    }
+  ],
+  "metrics": {
+    "test_data": "flights of months [2, 4, 6, 9, 10, 12] of 2022 used neither to train nor to choose",
+    "false_alarms_per_hour": {
+      "model": 0.017,
+      "rules_r3_r5": 0.017,
+      "rules_r3_r5_on_raw_reports": 0.427
+    },
+    "mean_detection": {
+      "model": 0.427,
+      "rules_r3_r5": 0.198,
+      "model_30s_reports": 0.14
+    },
+    "detection": [
+      {
+        "kind": "descent",
+        "amount": 12.0,
+        "seconds": 60,
+        "model": 0.084,
+        "rules_r3_r5": 0.01
+      },
+      {
+        "kind": "descent",
+        "amount": 20.0,
+        "seconds": 60,
+        "model": 0.336,
+        "rules_r3_r5": 0.054
+      },
+      {
+        "kind": "descent",
+        "amount": 35.0,
+        "seconds": 60,
+        "model": 0.624,
+        "rules_r3_r5": 0.914
+      },
+      {
+        "kind": "climb",
+        "amount": 20.0,
+        "seconds": 60,
+        "model": 0.58,
+        "rules_r3_r5": 0.078
+      },
+      {
+        "kind": "deceleration",
+        "amount": 0.6,
+        "seconds": 60,
+        "model": 0.028,
+        "rules_r3_r5": 0.004
+      },
+      {
+        "kind": "deceleration",
+        "amount": 1.5,
+        "seconds": 40,
+        "model": 0.606,
+        "rules_r3_r5": 0.036
+      },
+      {
+        "kind": "deceleration",
+        "amount": 3.0,
+        "seconds": 30,
+        "model": 0.592,
+        "rules_r3_r5": 0.994
+      },
+      {
+        "kind": "acceleration",
+        "amount": 1.5,
+        "seconds": 40,
+        "model": 0.56,
+        "rules_r3_r5": 0.014
+      },
+      {
+        "kind": "turn",
+        "amount": 2.0,
+        "seconds": 90,
+        "model": 0.392,
+        "rules_r3_r5": 0.0
+      },
+      {
+        "kind": "turn",
+        "amount": 4.0,
+        "seconds": 60,
+        "model": 0.766,
+        "rules_r3_r5": 0.014
+      },
+      {
+        "kind": "turn",
+        "amount": 7.0,
+        "seconds": 30,
+        "model": 0.718,
+        "rules_r3_r5": 0.994
+      },
+      {
+        "kind": "turn",
+        "amount": 3.0,
+        "seconds": 240,
+        "model": 0.62,
+        "rules_r3_r5": 0.024
+      },
+      {
+        "kind": "zigzag",
+        "amount": 10.0,
+        "seconds": 240,
+        "model": 0.058,
+        "rules_r3_r5": 0.004
+      },
+      {
+        "kind": "zigzag",
+        "amount": 25.0,
+        "seconds": 240,
+        "model": 0.466,
+        "rules_r3_r5": 0.002
+      },
+      {
+        "kind": "swings",
+        "amount": 60.0,
+        "seconds": 240,
+        "model": 0.234,
+        "rules_r3_r5": 0.0
+      },
+      {
+        "kind": "swings",
+        "amount": 200.0,
+        "seconds": 240,
+        "model": 0.17,
+        "rules_r3_r5": 0.034
+      }
+    ]
+  },
+  "sha256": "f07cacfaf43500fbd4ef86b6b843330e1b4b8409c34ed14169e55b833870c157"
+}
