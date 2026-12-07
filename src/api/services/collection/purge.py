@@ -7,6 +7,7 @@ from sqlalchemy import Delete, Update, delete, select, true, update
 from core.data_mode import DataMode
 from core.logger import get_logger
 from models.aircraft import Aircraft
+from models.anomaly import AnomalyScore
 from models.flight import Flight
 from models.observation import Observation
 from services.collection.sessions import SessionFactory, database_session
@@ -27,6 +28,7 @@ class PurgeReport:
 
     observations: int = 0
     flights: int = 0
+    scores: int = 0
 
 
 class ObservationPurger:
@@ -37,7 +39,8 @@ class ObservationPurger:
     delete would keep the rows, and their disk. Only the observations of the source are
     touched; the aircraft stay, with their registration and model, and so do the alerts, which
     never point to an observation. The flights whose observations are all gone are soft
-    deleted, so that no empty flight is listed.
+    deleted, so that no empty flight is listed. The anomaly scores of the source are deleted
+    with them, for the same reason: there are two million of them a day.
     """
 
     def __init__(
@@ -97,6 +100,27 @@ class ObservationPurger:
         )
         return delete(Observation).where(Observation.id.in_(batch))
 
+    def scores_statement(self, cutoff: datetime) -> Delete:
+        """One batch of anomaly scores of the source older than `cutoff`, read aircraft by
+        aircraft through the index (ID_AERONEF, DT_CALCUL), as the observations are."""
+        old = (
+            select(AnomalyScore.id)
+            .where(
+                AnomalyScore.aircraft_id == Aircraft.id,
+                AnomalyScore.scored_at < cutoff,
+                AnomalyScore.deleted_at.is_(None),
+            )
+            .lateral("old")
+        )
+        batch = (
+            select(old.c.id)
+            .select_from(Aircraft)
+            .join(old, true())
+            .where(self._mode.matches(Aircraft.source_id))
+            .limit(self._batch_size)
+        )
+        return delete(AnomalyScore).where(AnomalyScore.id.in_(batch))
+
     def flights_statement(self, cutoff: datetime, now: datetime) -> Update:
         """The flights of the source that ended before `cutoff`: all their observations are
         older, so all are deleted. They are soft deleted."""
@@ -116,24 +140,30 @@ class ObservationPurger:
     async def run(self) -> PurgeReport:
         now = self._clock()
         cutoff = now - self._retention
-        observations = 0
-        while True:
-            async with self._session_factory() as session:
-                result = await session.execute(self.delete_statement(cutoff))
-                await session.commit()
-            deleted = result.rowcount or 0
-            observations += deleted
-            if deleted < self._batch_size:
-                break
+        observations = await self._delete_in_batches(self.delete_statement(cutoff))
+        scores = await self._delete_in_batches(self.scores_statement(cutoff))
         async with self._session_factory() as session:
             result = await session.execute(self.flights_statement(cutoff, now))
             await session.commit()
-        report = PurgeReport(observations, result.rowcount or 0)
+        report = PurgeReport(observations, result.rowcount or 0, scores)
         logger.info(
-            "{} purge before {}: {} observation(s) deleted, {} flight(s) emptied",
+            "{} purge before {}: {} observation(s) deleted, {} flight(s) emptied, "
+            "{} anomaly score(s) deleted",
             self._mode.label,
             cutoff.isoformat(),
             report.observations,
             report.flights,
+            report.scores,
         )
         return report
+
+    async def _delete_in_batches(self, statement: Delete) -> int:
+        total = 0
+        while True:
+            async with self._session_factory() as session:
+                result = await session.execute(statement)
+                await session.commit()
+            deleted = result.rowcount or 0
+            total += deleted
+            if deleted < self._batch_size:
+                return total

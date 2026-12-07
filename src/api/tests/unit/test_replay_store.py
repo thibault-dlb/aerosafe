@@ -115,6 +115,15 @@ class TestRestart:
         assert session.commits == 1
         assert (row.simulated_at, row.speed, row.is_paused, row.changed_by_id) == (T0, 10, False, 4)
 
+    async def test_the_later_anomaly_scores_are_removed_too(self) -> None:
+        session = FakeSession(parameter())
+
+        await DatabaseReplayStore(session_factory(session)).restart(restarted())
+
+        scores = sql(session.executed[2])
+        assert scores.startswith('UPDATE "SCORE_ANOMALIE" SET')
+        assert '"DT_CALCUL" >=' in scores and "'REJEU'" in scores
+
     async def test_a_removed_alert_gets_an_end_that_is_not_before_its_trigger(self) -> None:
         session = FakeSession(parameter())
 

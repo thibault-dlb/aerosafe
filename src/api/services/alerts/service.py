@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.data_mode import DataMode
 from core.repository import Repository
-from models import Aircraft, Alert, Criticality, Rule, Unit
+from models import Aircraft, Alert, Criticality, MeasurementVerdict, Rule, Unit
 from schemas.alert import AlertOut, AlertPage
 
 
@@ -86,7 +86,7 @@ class AlertService:
         self._alerts = Repository(session, Alert)
 
     def base_query(self) -> Select:
-        """Active alerts with their aircraft, rule, unit and criticality."""
+        """Active alerts with their aircraft, rule, unit, criticality and verdict on the data."""
         return (
             self._alerts.select()
             .add_columns(
@@ -97,11 +97,13 @@ class AlertService:
                 Rule.description.label("rule_description"),
                 Unit.code.label("unit"),
                 Criticality.code.label("criticality"),
+                MeasurementVerdict.code.label("verdict"),
             )
             .join(Aircraft, Alert.aircraft_id == Aircraft.id)
             .join(Rule, Alert.rule_id == Rule.id)
             .join(Unit, Rule.unit_id == Unit.id)
             .outerjoin(Criticality, Alert.criticality_id == Criticality.id)
+            .outerjoin(MeasurementVerdict, Alert.verdict_id == MeasurementVerdict.id)
         )
 
     @staticmethod
@@ -248,4 +250,8 @@ class AlertService:
             message=alert.message,
             criticality=row.criticality,
             processed_at=alert.processed_at,
+            verdict=row.verdict,
+            error_probability=None
+            if alert.error_probability is None
+            else float(alert.error_probability),
         )

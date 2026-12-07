@@ -211,11 +211,12 @@ class WindowBuilder:
 class Normaliser:
     """Scales windows to comparable values, with the statistics of the training windows."""
 
-    CLIP = 12.0
+    CLIP = 12.0  # the largest scaled value, unless a model was trained with another one
 
-    def __init__(self, mean: np.ndarray, scale: np.ndarray) -> None:
+    def __init__(self, mean: np.ndarray, scale: np.ndarray, clip: float | None = None) -> None:
         self.mean = np.asarray(mean, dtype=np.float32)
         self.scale = np.asarray(scale, dtype=np.float32)
+        self.clip = self.CLIP if clip is None else clip
 
     @classmethod
     def fit(cls, windows: Windows) -> "Normaliser":
@@ -243,7 +244,7 @@ class Normaliser:
 
     def transform(self, windows: Windows) -> np.ndarray:
         scaled = (self.flatten(windows) - self.mean) / self.scale
-        return np.clip(scaled, -self.CLIP, self.CLIP).astype(np.float32)
+        return np.clip(scaled, -self.clip, self.clip).astype(np.float32)
 
 
 SUMMARY_NAMES = (

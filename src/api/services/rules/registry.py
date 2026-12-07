@@ -1,3 +1,4 @@
+from services.anomaly.rule import AnomalyRule
 from services.rules.base import BusinessRule
 from services.rules.delay import LastContactRule, StalePositionRule
 from services.rules.rates import AltitudeRateRule, HeadingRateRule, SpeedRateRule
@@ -17,6 +18,7 @@ class RuleRegistry:
             AltitudeRateRule(),
             SpeedRateRule(),
             HeadingRateRule(),
+            AnomalyRule(),
         ]
         self._rules = {rule.code: rule for rule in (rules if rules is not None else defaults)}
 

@@ -72,18 +72,28 @@ def test_the_flights_ended_before_the_cutoff_are_soft_deleted() -> None:
     assert "'ADSBFI'" in sql
 
 
+def test_the_old_anomaly_scores_of_each_adsbfi_aircraft_are_deleted() -> None:
+    sql = literal_sql(purger(Sessions()).scores_statement(NOW - WEEK))
+
+    assert sql.startswith('DELETE FROM "SCORE_ANOMALIE"')
+    assert "JOIN LATERAL" in sql
+    assert '"SCORE_ANOMALIE"."ID_AERONEF" = "AERONEF"."ID"' in sql
+    assert "'ADSBFI'" in sql
+    assert "LIMIT 3" in sql
+
+
 async def test_the_batches_go_on_until_one_is_not_full() -> None:
-    sessions = Sessions(3, 3, 1, 2)
+    sessions = Sessions(3, 3, 1, 3, 0, 2)
 
     report = await purger(sessions).run()
 
-    assert report == PurgeReport(observations=7, flights=2)
-    assert len(sessions.statements) == 4
-    assert sessions.commits == 4
+    assert report == PurgeReport(observations=7, flights=2, scores=3)
+    assert len(sessions.statements) == 6
+    assert sessions.commits == 6
 
 
 async def test_nothing_to_purge_takes_one_batch() -> None:
-    sessions = Sessions(0, None)
+    sessions = Sessions(0, 0, None)
 
     assert await purger(sessions).run() == PurgeReport()
 

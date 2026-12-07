@@ -3,11 +3,34 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from core.data_mode import DataMode
+
 
 class CoverageZone(Protocol):
     """The area a live source covers, as the rules need it: how far a point is from its edge."""
 
     def distance_to_edge_km(self, latitude: float, longitude: float) -> float: ...
+
+
+class Assessment(Protocol):
+    """The opinion of the anomaly model on the last minutes of a flight."""
+
+    score: float
+    factor: str
+
+
+class SnapshotAnnotator(Protocol):
+    """Adds to the snapshots what a rule cannot compute from two observations."""
+
+    async def annotate(
+        self, snapshots: list["AircraftSnapshot"], mode: DataMode
+    ) -> list["AircraftSnapshot"]: ...
+
+
+class AlertReviewing(Protocol):
+    """Completes the recent alerts once the rules were evaluated."""
+
+    async def review(self, now: datetime, mode: DataMode) -> int: ...
 
 
 @dataclass(frozen=True)
@@ -38,6 +61,7 @@ class AircraftSnapshot:
     `latest_with_position` is the latest observation that has a position, used by R2.
     `near_edge` says that this position is close to the edge of the area of the source: an
     aircraft that stops being heard there has probably left the area, so R1 and R2 say nothing.
+    `anomaly` is the assessment of the anomaly model, when it scored the aircraft this time.
     """
 
     aircraft_id: int
@@ -46,6 +70,7 @@ class AircraftSnapshot:
     previous: StateSample | None = None
     latest_with_position: StateSample | None = None
     near_edge: bool = False
+    anomaly: Assessment | None = None
 
     @property
     def airborne(self) -> bool:

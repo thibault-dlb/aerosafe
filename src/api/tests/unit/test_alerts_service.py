@@ -51,6 +51,7 @@ def alert_row(processed_at: datetime | None = None) -> FakeRow:
         rule_description="Délai trop long depuis le dernier contact",
         unit="s",
         criticality="MEDIUM",
+        verdict=None,
     )
 
 

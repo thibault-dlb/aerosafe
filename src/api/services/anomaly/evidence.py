@@ -15,6 +15,8 @@ from services.anomaly.features import Reach, Track, TrackCleaner
 # Seconds looked at before and after the instant. Less is available after it while it happens.
 BEFORE_SECONDS = 120.0
 AFTER_SECONDS = 60.0
+# Seconds over which a jump is followed, to see whether it comes back.
+FOLLOW_SECONDS = 45.0
 EARTH_RADIUS_M = 6_371_000.0
 
 # The thresholds of rules R3 to R5 give the scale of each quantity.
@@ -128,7 +130,8 @@ class EvidenceExtractor:
 
         direction = np.sign(steps[jump])
         base = values[jump]
-        later = reach.difference(base, values[jump + 1 : jump + 8]) * direction
+        followed = (times > times[jump]) & (times <= times[jump + 1] + FOLLOW_SECONDS)
+        later = reach.difference(base, values[followed]) * direction
         # Does it come back: 1 when a later report returns where the jump started from.
         reversal = float(np.clip(1.0 - later[1:].min() / size, 0.0, 1.5)) if len(later) > 1 else 0.0
         # Does it last: share of the later reports that stay beyond half of the jump.

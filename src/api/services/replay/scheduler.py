@@ -7,11 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.data_mode import DataMode
 from core.logger import get_logger
+from services.anomaly.runtime import rules_engine
 from services.collection.sessions import SessionFactory, database_session
 from services.replay.clock import ReplayClock
 from services.replay.service import EVALUATION_STEP, ReplayService
 from services.replay.store import DatabaseReplayStore, ReplayStore, state_store
-from services.rules.engine import RulesEngine
 
 logger = get_logger()
 
@@ -27,7 +27,7 @@ MAX_STEPS_PER_TICK = 120
 
 async def evaluate_in_transaction(session: AsyncSession, step: datetime) -> None:
     """Evaluate the rules at `step` and note it, in the same transaction."""
-    await RulesEngine(session).evaluate(step, DataMode.REPLAY)
+    await rules_engine(session).evaluate(step, DataMode.REPLAY)
     await DatabaseReplayStore.record_evaluation(session, step)
     await session.commit()
 
