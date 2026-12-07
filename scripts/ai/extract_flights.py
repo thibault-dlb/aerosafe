@@ -136,6 +136,25 @@ def to_parquet(csv_path: Path, parquet_path: Path, columns: dict[str, str] = TRA
     return rows
 
 
+def add_missing_rows(target: Path, other: Path) -> int:
+    """Adds to `target` the rows of `other` it lacks, and returns how many `target` then has."""
+    connection = duckdb.connect()
+    connection.execute("SET memory_limit='1GB'")
+    combined = target.with_suffix(".merged")
+    connection.execute(f"""
+        COPY (
+            SELECT DISTINCT * FROM read_parquet(['{target.as_posix()}', '{other.as_posix()}'])
+            ORDER BY flight_id, t
+        ) TO '{combined.as_posix()}' (FORMAT parquet, COMPRESSION zstd)
+    """)
+    rows = connection.execute(
+        f"SELECT count(*) FROM read_parquet('{combined.as_posix()}')"
+    ).fetchone()[0]
+    connection.close()
+    combined.replace(target)
+    return rows
+
+
 async def export(connection, query: str, bounds, target: Path, columns=TRACK_COLUMNS) -> None:
     started = time.monotonic()
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -169,7 +188,10 @@ async def export_history(connection, args: argparse.Namespace) -> None:
 
 async def export_live(connection, output: Path) -> None:
     """One file per day of collected traffic. A past day is written once; today's file is partial
-    and written again until the day is over."""
+    and written again until the day is over.
+
+    A day written late may have lost reports to the purge: those the partial file already held are
+    kept."""
     first = await connection.fetchval(
         'SELECT min("DT_DERNIER_CONTACT") FROM "OBSERVATION" WHERE "DT_DERNIER_CONTACT" >= $1',
         FIRST_COLLECTION,
@@ -191,8 +213,9 @@ async def export_live(connection, output: Path) -> None:
                 partial if day == today else final,
                 LIVE_COLUMNS,
             )
-            if day < today:
-                partial.unlink(missing_ok=True)
+            if day < today and partial.exists():
+                add_missing_rows(final, partial)
+                partial.unlink()
         day += timedelta(days=1)
 
 
