@@ -191,10 +191,11 @@ async def test_the_comparison_counts_the_alerts_and_the_scores(
     counts = {rule.rule_code: rule for rule in comparison.rules}
     assert counts["IA"].alerts >= 1 and counts["IA"].real >= 1
     assert comparison.overlap.both >= 1
-    assert comparison.scored_windows >= 2
+    assert comparison.scored_windows >= 2 and comparison.scored_aircraft >= 2
     assert sum(item.count for item in comparison.histogram) == comparison.scored_windows
     icao24s = [item.icao24 for item in comparison.top]
     assert icao24s.index(turning) < icao24s.index(straight)
+    assert icao24s.count(turning) == 1
 
     top = next(item for item in comparison.top if item.icao24 == turning)
     [point] = await service.flight_scores(top.flight_id)

@@ -268,8 +268,8 @@ async def test_the_comparison_gathers_the_period() -> None:
         side_effect=[
             result([SimpleNamespace(threshold=99.9, is_active=True)]),
             result([(1, "IA", NOW, None)]),
-            result([(120, 4)]),
-            result([(0, 100), (4, 20)]),
+            # Aircraft, bin and number of scores.
+            result([(1, 0, 60), (2, 0, 40), (3, 4, 15), (4, 4, 5)]),
             result([top]),
         ]
     )

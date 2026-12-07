@@ -27,6 +27,9 @@ TOLERANCE = timedelta(minutes=2)
 # The scores crowd near 100 for the rare cases: the bins are narrower there.
 BIN_EDGES = (0.0, 50.0, 90.0, 99.0, 99.9, 100.0)
 TOP_ANOMALIES = 20
+# The most unusual flights are sought among this many of the highest scores: a flight is scored
+# every 30 s at most, so one of them needs more than four hours to hold 500 of these rows.
+TOP_ROWS = TOP_ANOMALIES * 500
 
 
 @dataclass(frozen=True)
@@ -75,21 +78,21 @@ class AnomalyService:
         threshold, _ = await self.rule()
         facts = await self._alert_facts(start, end, mode)
         inside = [fact for fact in facts if start <= fact.triggered_at <= end]
-        windows, aircraft = (await self._session.execute(self.totals_query(start, end, mode))).one()
-        histogram = dict(
-            (await self._session.execute(self.histogram_query(start, end, mode))).all()
-        )
+        spread = (await self._session.execute(self.spread_query(start, end, mode))).all()
+        histogram: Counter[int] = Counter()
+        for _, index, count in spread:
+            histogram[index] += count
         top = (await self._session.execute(self.top_query(start, end, mode))).all()
         return ComparisonOut(
             start=start,
             end=end,
             threshold=threshold,
-            scored_windows=windows,
-            scored_aircraft=aircraft,
+            scored_windows=histogram.total(),
+            scored_aircraft=len({aircraft for aircraft, _, _ in spread}),
             rules=self.counts(inside),
             overlap=self.overlap(facts, start, end),
             histogram=[
-                ScoreBinOut(lower=lower, upper=upper, count=histogram.get(index, 0))
+                ScoreBinOut(lower=lower, upper=upper, count=histogram[index])
                 for index, (lower, upper) in enumerate(zip(BIN_EDGES, BIN_EDGES[1:], strict=False))
             ],
             top=[
@@ -175,23 +178,21 @@ class AnomalyService:
             mode.matches(Aircraft.source_id),
         )
 
-    def totals_query(self, start: datetime, end: datetime, mode: DataMode) -> Select:
-        statement = select(
-            func.count(AnomalyScore.id), func.count(func.distinct(AnomalyScore.aircraft_id))
-        )
-        return self._scored(statement, start, end, mode)
-
-    def histogram_query(self, start: datetime, end: datetime, mode: DataMode) -> Select:
+    def spread_query(self, start: datetime, end: datetime, mode: DataMode) -> Select:
+        """The number of scores of each aircraft in each bin: one reading of the scores gives
+        both the totals and the histogram, over millions of rows."""
         bin_index = case(
             *[(AnomalyScore.score < upper, index) for index, upper in enumerate(BIN_EDGES[1:-1])],
             else_=len(BIN_EDGES) - 2,
         ).label("bin")
-        statement = select(bin_index, func.count(AnomalyScore.id)).group_by(bin_index)
+        statement = select(
+            AnomalyScore.aircraft_id, bin_index, func.count(AnomalyScore.id)
+        ).group_by(AnomalyScore.aircraft_id, bin_index)
         return self._scored(statement, start, end, mode)
 
     def top_query(self, start: datetime, end: datetime, mode: DataMode) -> Select:
         """The highest score of each flight, then the flights with the highest ones."""
-        best = (
+        highest = (
             self._scored(
                 select(
                     AnomalyScore.flight_id.label("flight_id"),
@@ -205,8 +206,14 @@ class AnomalyService:
                 end,
                 mode,
             )
-            .ext(distinct_on(AnomalyScore.flight_id))
-            .order_by(AnomalyScore.flight_id, AnomalyScore.error.desc())
+            .order_by(AnomalyScore.error.desc())
+            .limit(TOP_ROWS)
+            .subquery("highest")
+        )
+        best = (
+            select(highest)
+            .ext(distinct_on(highest.c.flight_id))
+            .order_by(highest.c.flight_id, highest.c.error.desc())
             .subquery("best")
         )
         return (
