@@ -59,6 +59,8 @@ In the running stack, over five minutes of adsb.fi on 2026-12-07 (4,706 scores o
 | Collection cycle with its evaluation, every 5 s | 1.65 s on average, 2.63 s at most (0.9 s on average without the module) |
 | Errors | None |
 
+Over 36 minutes that day, while builds and test suites also ran on the same computer, some cycles took up to 4.9 s and one 5.5 s. The cause of these peaks has not been isolated: on a busy machine, the margin under the 5 s period is thin.
+
 ## Measurement error or real situation
 
 `services/anomaly/evidence.py` reads the reports around the instant of the alert and measures clues: does the jump come back, does it last, does the movement go on, does the reported speed and heading agree with the distance covered on the map, are some values physically impossible. A small network gives the probability of a measurement error.
