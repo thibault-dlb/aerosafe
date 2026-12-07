@@ -97,6 +97,37 @@ class AnomalyFactor(Base):
     )
 
 
+class MeasurementVerdict(Base):
+    __tablename__ = "R_VERDICT_MESURE"
+    __table_args__ = table_args(
+        comment=(
+            "Référentiel des avis sur les données d'une alerte : erreur de mesure, "
+            "comportement réel ou à confirmer."
+        )
+    )
+
+    id: Mapped[int] = primary_key("Identifiant technique du verdict.")
+    code: Mapped[str] = mapped_column(
+        "CD_VERDICT_MESURE",
+        Text,
+        nullable=False,
+        unique=True,
+        comment="Code stable du verdict.",
+    )
+    label: Mapped[str] = mapped_column(
+        "LB_VERDICT_MESURE",
+        Text,
+        nullable=False,
+        comment="Libellé du verdict affiché à l'écran.",
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default=true(),
+        comment="Indique si le verdict peut encore être utilisé.",
+    )
+
+
 class AnomalyScore(TimestampMixin, Base):
     """The score the model gave to the last minutes of a flight."""
 

@@ -1,6 +1,11 @@
 from models.aircraft import Aircraft
 from models.alert import Alert
-from models.anomaly import AnomalyFactor, AnomalyScore, DetectionModel
+from models.anomaly import (
+    AnomalyFactor,
+    AnomalyScore,
+    DetectionModel,
+    MeasurementVerdict,
+)
 from models.audit import AuditAction, AuditLog
 from models.collection import CollectionParameter, CollectionRun
 from models.flight import Flight
@@ -38,6 +43,7 @@ __all__ = [
     "DataSource",
     "DetectionModel",
     "Flight",
+    "MeasurementVerdict",
     "Observation",
     "RefreshToken",
     "ReplayParameter",
