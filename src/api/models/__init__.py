@@ -1,5 +1,6 @@
 from models.aircraft import Aircraft
 from models.alert import Alert
+from models.anomaly import AnomalyFactor, AnomalyScore, DetectionModel
 from models.audit import AuditAction, AuditLog
 from models.collection import CollectionParameter, CollectionRun
 from models.flight import Flight
@@ -25,6 +26,8 @@ __all__ = [
     "Airline",
     "Airport",
     "Alert",
+    "AnomalyFactor",
+    "AnomalyScore",
     "AuditAction",
     "AuditLog",
     "CollectionParameter",
@@ -33,6 +36,7 @@ __all__ = [
     "CollectionStatus",
     "Criticality",
     "DataSource",
+    "DetectionModel",
     "Flight",
     "Observation",
     "RefreshToken",
