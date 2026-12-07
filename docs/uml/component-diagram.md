@@ -21,7 +21,7 @@ flowchart LR
       scheduler["Scheduler<br/>collection, then evaluation"]
       collector["Data collector<br/>clean, normalise, group in flights"]
       engine["Rules engine<br/>R1 to R5"]
-      ai["AI module<br/>(optional, bonus)"]
+      ai["AI module (bonus)<br/>score, data verdict"]
       orm["Persistence<br/>SQLAlchemy, Alembic"]
     end
 
@@ -36,7 +36,7 @@ flowchart LR
   auth --> services
   scheduler -->|"1"| collector
   scheduler -->|"2"| engine
-  scheduler -.->|"bonus"| ai
+  engine -.->|"bonus"| ai
   collector -->|"HTTPS, OAuth2 token"| opensky
   collector --> services
   engine --> services
@@ -59,7 +59,7 @@ The first column lists the six components named by the specifications (§VII.1).
 | | Scheduler | Runs the collection, then the evaluation, at the period of the active profile: 30 s or 120 s (D-05) | Inside the API process |
 | | Data collector | Retrieves, cleans and normalises OpenSky data, groups observations in flights | Python |
 | Business rules engine | Rules engine | Evaluates R1 to R5 with the thresholds stored in the database and generates alerts | Python |
-| Optional AI module | AI module | Anomaly detection and score, compared with the rules (bonus) | Python machine learning library, `TBD` (D-14) |
+| Optional AI module | AI module | Anomaly score of each flight and verdict on the data of an alert, called by the rules engine (bonus, see [AI module](../ai-module.md)) | Python and NumPy |
 | | Persistence | Database access and schema migrations | SQLAlchemy 2.0 (async), Alembic |
 | PostgreSQL database | Database | Aircraft, observations, flights, rules, alerts, users, refresh tokens | PostgreSQL 17 with PostGIS |
 
@@ -71,7 +71,7 @@ The first column lists the six components named by the specifications (§VII.1).
 4. When a rule is triggered, an alert is stored with the aircraft, the rule, the time, the observed value, the threshold and a message.
 5. The user opens the web interface through the gateway. The interface calls the API to search aircraft, draw trajectories on the map and list alerts.
 6. Every restricted API call carries the access token; the route checks the role before running the operation.
-7. The AI module (bonus, dotted) reads the same data and stores anomaly scores without changing the other components.
+7. The AI module (bonus, dotted) is called by the rules engine: it scores the flights before the rules are checked, so the rule `IA` reads the score like any other value, and it judges the data of the alerts after.
 
 ## Notes
 

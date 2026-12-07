@@ -83,6 +83,7 @@ Each case is recorded with its expected and actual result. See [requirements](re
 | UC-04: Supervise and process alerts | The state of the alert is updated | `TBD` |
 | UC-05: Configure a business rule | The change applies at the next evaluation | `TBD` |
 | UC-06: Authenticate and manage accounts | The user logs in; the Supervisor creates, modifies or deactivates accounts and assigns roles | `e2e/accounts.spec.ts` (with the API mocked); the API is covered by `tests/api/test_users_routes.py` |
+| UC-07: Compare the rules and the AI (bonus) | Over a period, the alerts of the rules and the scores of the model are shown side by side | `e2e/anomalies.spec.ts` (with the API mocked); the API is covered by `tests/api/test_anomaly_routes.py` and `tests/integration/test_anomaly_module.py` |
 
 ## Acceptance criteria
 

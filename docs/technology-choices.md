@@ -40,7 +40,7 @@ Technical and organisational choices are judged against these weighted criteria.
 | Mapping library | Leaflet (BSD-2-Clause) | Decided on 2026-11-03, scored grid added | See below. Used directly, without the react-leaflet wrapper (licence) |
 | CI/CD tool | GitHub Actions | Decided on 2026-11-03, scored grid added | See below |
 | Interface design | Plain CSS with CSS modules, tokens in CSS variables, two themes, French by default with an English switch | Decided on 2026-11-12 (D-19) | See below |
-| AI library (bonus) | `TBD` | Postponed | To be decided when the module starts |
+| AI libraries (bonus) | PyTorch to train, NumPy in the application, scikit-learn as a point of comparison | Decided on 2026-12-07 (D-14) | See below |
 
 ## Frontend: React with TypeScript
 
@@ -216,3 +216,19 @@ Decided on 2026-11-12 (D-19). Thibault owns the design (see [team work split](te
 | Accessibility | Text contrast of 4.5:1 at least (values in the brand guidelines), visible keyboard focus, labelled fields, `prefers-reduced-motion` respected |
 | Screen sizes | Responsive: desktop first, phone second, tablet least important |
 | Language of the interface | French by default with an English switch, through a home-made `TranslationService` and two typed dictionaries, without a library. The choice is kept in the browser |
+
+## AI libraries: PyTorch to train, NumPy to run
+
+Scores from 1 (poor) to 5 (excellent), weighted with the grid. Total out of 5. The scores are one member's assessment.
+
+| Criterion | Weight | PyTorch, then NumPy in the application | scikit-learn only | TensorFlow / Keras |
+| --- | --- | --- | --- | --- |
+| Functional fit | 25% | 5: autoencoders, forecasters with their uncertainty, any custom loss | 3: isolation forest and PCA, no sequence model | 5: same possibilities |
+| Team skills | 20% | 3: to learn | 4: simplest API | 3: to learn |
+| Stack integration | 15% | 5: the API only needs NumPy | 3: the model is a pickle, loading it runs code | 3: a large runtime in the API image |
+| Maturity and support | 15% | 5: very large community | 5: very large community | 4: active, Keras moved between versions |
+| Cost and licence | 15% | 5: free, BSD-3-Clause | 5: free, BSD-3-Clause | 5: free, Apache-2.0 |
+| Portability and deployment | 10% | 5: the image grows by NumPy only; CPU is enough | 4: also needs SciPy | 2: hundreds of megabytes |
+| **Weighted total** | | **4.60** | 3.90 | 3.85 |
+
+**Why:** the detectors that worked best are small neural networks. PyTorch trains them (on a graphics card when there is one) in `scripts/ai/`, outside the application. The application applies them with a few lines of NumPy (`services/anomaly/network.py`), and the training scripts check that both give the same results before writing a model. The models are plain JSON and NumPy arrays: no pickle, so loading a file cannot run code. scikit-learn is used in the scripts to compare with classical detectors.

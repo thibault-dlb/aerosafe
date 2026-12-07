@@ -14,7 +14,9 @@ This is the logical schema derived from the [class diagram](uml/class-diagram.md
 | Flight | `VOL` | Business | Observations of one aircraft with at most N minutes between them (D-06), public ULID, origin and destination airports |
 | Observation | `OBSERVATION` | Business | One OpenSky state vector: last contact, position time, PostGIS position, altitude, speed, heading, on ground |
 | Rule | `REGLE` | Business | Code, description, threshold, unit, default criticality; thresholds editable by the Supervisor (UC-05) |
-| Alert | `ALERTE` | Business | Public ULID, aircraft, rule, trigger time, end of episode, observed value, threshold copied at trigger time, message, criticality, processing |
+| Alert | `ALERTE` | Business | Public ULID, aircraft, rule, trigger time, end of episode, observed value, threshold copied at trigger time, message, criticality, processing, and the verdict of the AI module on its data |
+| DetectionModel | `MODELE_DETECTION` | Business | One row per anomaly model that scored traffic: public ULID, version, algorithm, period and number of the training windows, SHA-256 of its file |
+| AnomalyScore | `SCORE_ANOMALIE` | Business | Score from 0 to 100 of the last minutes of a flight: aircraft, flight, model, factor, instant, score and raw error |
 | User | `UTILISATEUR` | Business | Public ULID, email, argon2id password hash, role, provisional-password flag; anonymised, never deleted (A-06, D-17) |
 | RefreshToken | `JETON_RAFRAICHISSEMENT` | Business | Hash of a refresh token, expiry, revocation |
 | CollectionRun | `EXECUTION_COLLECTE` | Business | One collection cycle of a live source (OpenSky or adsb.fi): source, start (also the `now` given to the rules engine), end, status, profile, state vectors received, stored and rejected, credits left (OpenSky), collection error, evaluation error |
@@ -22,7 +24,9 @@ This is the logical schema derived from the [class diagram](uml/class-diagram.md
 | ReplayParameter | `PARAMETRE_REJEU` | Business | Single row: the replay clock shared by every user (simulated instant at the last change, real instant of that change, speed, pause, last instant evaluated by the rules engine, who) (D-20) |
 | Role | `R_ROLE` | Reference | `USER`, `SUPERVISOR` |
 | Criticality | `R_CRITICITE` | Reference | `LOW`, `MEDIUM`, `HIGH` |
-| Unit | `R_UNITE` | Reference | `s`, `m/s`, `m/s²`, `°/s` |
+| Unit | `R_UNITE` | Reference | `s`, `m/s`, `m/s²`, `°/s`, `score` |
+| AnomalyFactor | `R_FACTEUR_ANOMALIE` | Reference | `VERTICAL`, `SPEED`, `HEADING`, `PROFILE`: what explains a score most |
+| MeasurementVerdict | `R_VERDICT_MESURE` | Reference | `ERROR`, `REAL`, `UNSURE`: whether the data behind an alert can be trusted |
 | Model | `R_MODELE` | Reference | Aircraft models, from the OpenSky aircraft metadata and from adsb.fi, which sends the type code and its description |
 | Airline | `R_COMPAGNIE` | Reference | Airlines, from the OpenSky aircraft metadata |
 | Airport | `R_AEROPORT` | Reference | Origin and destination airports of flights |
@@ -32,7 +36,7 @@ This is the logical schema derived from the [class diagram](uml/class-diagram.md
 | None | `audit_actions` | Technical | `create`, `update`, `delete` |
 | None | `audit_logs` | Technical | Append-only log of threshold changes and anonymisations |
 
-`SCORE_ANOMALIE` (AI module, bonus) is left out for now.
+The last two business tables and the two references of the AI module are described in [AI module](ai-module.md).
 
 ## Entity-relationship diagram
 
@@ -62,6 +66,11 @@ erDiagram
     R_SOURCE_DONNEE ||--o{ AERONEF : "comes from"
     R_SOURCE_DONNEE ||--o{ EXECUTION_COLLECTE : "collected by"
     R_SOURCE_DONNEE ||--|| PARAMETRE_COLLECTE : "paused by"
+    AERONEF ||--o{ SCORE_ANOMALIE : "scored"
+    VOL ||--o{ SCORE_ANOMALIE : "scored"
+    MODELE_DETECTION ||--o{ SCORE_ANOMALIE : "gives"
+    R_FACTEUR_ANOMALIE ||--o{ SCORE_ANOMALIE : "explains"
+    R_VERDICT_MESURE |o--o{ ALERTE : "judges the data of"
 
     AERONEF {
         bigint ID PK
@@ -116,6 +125,29 @@ erDiagram
         bigint ID_CRITICITE FK
         timestamptz DT_TRAITEMENT
         bigint ID_UTILISATEUR FK
+        bigint ID_VERDICT_MESURE FK
+        numeric NB_PROBABILITE_ERREUR
+        timestamptz DT_VERDICT
+    }
+    MODELE_DETECTION {
+        bigint ID PK
+        text CD_ULID UK
+        text CD_VERSION UK
+        text LB_ALGORITHME
+        timestamptz DT_DEBUT_DONNEES
+        timestamptz DT_FIN_DONNEES
+        bigint NB_FENETRES
+        text LB_EMPREINTE
+    }
+    SCORE_ANOMALIE {
+        bigint ID PK
+        bigint ID_AERONEF FK
+        bigint ID_VOL FK
+        bigint ID_MODELE_DETECTION FK
+        bigint ID_FACTEUR_ANOMALIE FK
+        timestamptz DT_CALCUL
+        numeric NB_SCORE
+        numeric NB_ERREUR
     }
     UTILISATEUR {
         bigint ID PK
@@ -234,15 +266,17 @@ erDiagram
 
 ## Table lifecycle
 
-Nothing is deleted physically while the project runs, with one exception decided on 2026-11-20 (D-23): the observations of adsb.fi older than 7 days, deleted every hour, since they weigh about 3.8 GB a day and a soft delete would keep their disk. At the end of the project, the collected data is removed with the database, as the OpenSky terms require.
+Nothing is deleted physically while the project runs, with one exception decided on 2026-11-20 (D-23): the observations of adsb.fi older than 7 days, deleted every hour, since they weigh about 3.8 GB a day and a soft delete would keep their disk. Their anomaly scores go with them. At the end of the project, the collected data is removed with the database, as the OpenSky terms require.
 
 | Table | Created by | Modified by | Deleted by | Expected volume |
 |---|---|---|---|---|
 | `AERONEF` | Collector, at the first observation of an ICAO24 address in its source (`DIRECT` for OpenSky, `ADSBFI` for adsb.fi); the historical import, for each flight of the dataset (source `REJEU`, D-20) | The adsb.fi collector, for the registration and the model it sends (a missing value never erases a known one); later the import of the OpenSky aircraft metadata | Nobody | One row per aircraft seen; for the replay of the year 2022 over France and 100 km, about 318 000 rows, one for each flight |
 | `VOL` | Collector, when a new flight starts (D-06) | Collector, which closes the flight | The adsb.fi purge, through `deleted_at`, for the flights ended before its cutoff, whose observations are all deleted | One row per flight |
 | `OBSERVATION` | Collector, at each collection | Collector | The adsb.fi purge, **physically**, for the adsb.fi observations older than `ADSBFI_RETENTION_DAYS` (7); the other ones are kept for the project | One row per aircraft and collection: 2 880 collections a day for Île-de-France every 30 s, 720 for metropolitan France every 120 s (D-05), 17 280 for adsb.fi every 5 s. About 130 000 rows a day for OpenSky over Île-de-France, about 12 million for adsb.fi over 250 NM (3.8 GB a day, about 27 GB for the week kept) |
-| `REGLE` | Initial data, then an `INSERT` for each new rule (NF-06) | Supervisor, for the threshold (UC-05) | Supervisor, through `deleted_at` | 5 rows at the start |
+| `REGLE` | Initial data, then an `INSERT` for each new rule (NF-06) | Supervisor, for the threshold (UC-05) | Supervisor, through `deleted_at` | 6 rows: R1 to R5 and `IA` |
 | `ALERTE` | Rules engine | Rules engine, for the end of episode; Supervisor, who marks it as processed (C-03) | Supervisor, through `deleted_at` | To measure during the first real collection, since it depends on the thresholds (D-04) |
+| `MODELE_DETECTION` | AI module, the first time a model scores traffic | Nobody | Nobody | One row per trained model |
+| `SCORE_ANOMALIE` | AI module, at most every 30 s for each flight | Nobody, except the removal of a restarted replay | A restart of the replay and the adsb.fi purge (7 days), through `deleted_at` for the replay and physically for adsb.fi | About 2 million rows a day for adsb.fi, about 80 000 for one simulated day of replay |
 | `UTILISATEUR` | The API, at registration | The API, including anonymisation on request (A-06) | Never: the row is anonymised | A few dozen accounts (estimate) |
 | `JETON_RAFRAICHISSEMENT` | The API, at login and at each refresh (rotation) | The API, which revokes it | Automatic task, through `deleted_at`, once the token has expired | One row per login and per refresh, so about one every 15 minutes of activity per user |
 | `audit_logs` | The API, in the transaction of the audited change | Nobody: a trigger rejects any change | Nobody | One row per threshold change or anonymisation |
@@ -276,6 +310,9 @@ The trajectory of a flight is read through the (`ID_VOL`, `DT_POSITION`) index, 
 | `REGLE` | `CD_REGLE` is unique and free text, so R6 can be added with an `INSERT` (NF-06); `NB_SEUIL` ≥ 0 |
 | `ALERTE` | `DT_TRAITEMENT` and `ID_UTILISATEUR` are both set or both empty (C-03) |
 | `ALERTE` | `DT_FIN_EPISODE` is on or after `DT_DECLENCHEMENT`; an aircraft has at most one open alert per rule, so a situation that lasts raises a single alert, also after a restart of the engine |
+| `ALERTE` | `ID_VERDICT_MESURE`, `NB_PROBABILITE_ERREUR` (0 to 1) and `DT_VERDICT` are all set or all empty |
+| `SCORE_ANOMALIE` | `NB_SCORE` from 0 to 100; foreign key (`ID_VOL`, `ID_AERONEF`) to `VOL`; one score per aircraft and instant among the rows not deleted. No foreign key to `OBSERVATION`, which the adsb.fi purge empties |
+| `MODELE_DETECTION` | `CD_VERSION` is unique; `NB_FENETRES` above 0 |
 | `audit_logs` | Append-only: triggers reject `UPDATE`, `DELETE` and `TRUNCATE`, and the application user only has `SELECT` and `INSERT` |
 | `UTILISATEUR` | `LN_EMAIL` is unique; the password hash may only be empty once the account is anonymised |
 | `JETON_RAFRAICHISSEMENT` | `CD_HASH_JETON` is unique; only the hash is stored |
@@ -301,6 +338,8 @@ Every foreign key is indexed, except `OBSERVATION.ID_AERONEF`, which is the firs
 | `VOL` (`ID`, `ID_AERONEF`), unique | Target of the composite foreign key from `OBSERVATION` |
 | `AERONEF` GIN (`LB_IMMATRICULATION`), `R_COMPAGNIE` GIN (`LB_COMPAGNIE`), with `pg_trgm` | "Contains" search on aircraft (BF-04) |
 | `ALERTE` (`ID_AERONEF`, `ID_REGLE`), unique, on open alerts only | One open episode per aircraft and rule |
+| `SCORE_ANOMALIE` (`ID_VOL`, `DT_CALCUL`) | Score curve of a flight |
+| `SCORE_ANOMALIE` (`DT_CALCUL`), and one per foreign key | Comparison over a period (UC-07) and purge |
 | `audit_logs` (`table_name`, `record_id`), and one per foreign key | History of one row |
 | `ALERTE` (`DT_DECLENCHEMENT`), and one per foreign key | Filter and sort alerts on the dashboard (BF-12) |
 | `EXECUTION_COLLECTE` (`DT_DEBUT`) | Latest cycle on the dashboard and history newest first, paged by `DT_DEBUT` (keyset); PostgreSQL reads the B-tree backwards for `ORDER BY "DT_DEBUT" DESC` |
@@ -319,6 +358,7 @@ No migration of the replay touches `OBSERVATION` and none adds an index to it: o
 | R3 | A large change in altitude | 30 | m/s | High |
 | R4 | A large change in speed | 2 | m/s² | Medium |
 | R5 | A large change in heading | 5 | °/s | Medium |
+| IA | An unusual flight behaviour according to the model | 99.9 | score | Medium |
 
 These thresholds are a proposal (D-04). The calculation window (10 s ≤ Δt ≤ 300 s) and the minimum speed of 50 m/s for R5 are fixed parameters of the rule code, not stored. See [business rules](business-rules.md).
 

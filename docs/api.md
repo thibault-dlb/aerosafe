@@ -260,6 +260,18 @@ An alert:
 
 `GET /alerts/statistics?start=&end=` returns `{"start", "end", "total", "per_rule": {"R1": 4, "R3": 1}}`. Both bounds are optional and need a time zone: `end` defaults to now and `start` to 24 hours before `end`. Rules without alerts in the period are absent from `per_rule`. The dashboard reads the same counts through `AlertService.statistics()`.
 
+### Anomalies (`/api/v1/anomalies`)
+
+The [AI module](ai-module.md), for a Supervisor only (UC-07). `scores` and `comparison` follow `source`; in a replay they show nothing after the simulated instant.
+
+| Method and path | Parameters | Answer |
+| --- | --- | --- |
+| `GET /model` | | Whether a model is loaded, its version, method, training data and measured results, the results of the error classifier, the threshold of the rule `IA` and whether it is active |
+| `GET /scores` | `flight` (ULID) | The scores of the flight over time, each with its factor, and the threshold. `404` for an unknown flight |
+| `GET /comparison` | `start`, `end`, `hours` | Over the period (24 hours by default, 31 days at most): alerts per rule and per verdict, how many alerts of `IA` and of R3 to R5 are about the same situation (same aircraft within 2 minutes), the distribution of the scores and the 20 most unusual flights |
+
+An alert also carries `verdict` (`ERROR`, `REAL`, `UNSURE` or empty) and `error_probability` (0 to 1), wherever it is returned.
+
 ### Replay (`/api/v1/replay`)
 
 The replay of the historical traffic (D-20, see [historical data](historical-data.md#replay-mode)). The clock is shared: what a Supervisor starts, pauses or speeds up, every user sees. Instants are UTC and need a time zone.

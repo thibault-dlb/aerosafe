@@ -36,7 +36,7 @@ The project sheet has no scope section. The lists below come from the specificat
 
 ### Bonus
 
-Not required for the base version: the AI anomaly detection module, and its comparison between the deterministic approach (R1 to R5) and the machine learning approach.
+Not required for the base version: the AI anomaly detection module, and its comparison between the deterministic approach (R1 to R5) and the machine learning approach. It is built: see [AI module](ai-module.md).
 
 ### Out of scope
 

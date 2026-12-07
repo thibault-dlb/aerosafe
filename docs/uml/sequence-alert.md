@@ -59,4 +59,4 @@ sequenceDiagram
 - Each trigger and each evaluation without alert is logged, so that an alert can be replayed and explained (specifications NF-08, not in the project sheet).
 - The threshold stored in the alert is the one used at trigger time, even if the Supervisor changes the rule afterwards (UC-05).
 - Marking an alert as processed records the Supervisor and the date. The database write is one transaction ([database conventions](../database-conventions.md) §10).
-- If the AI module is added (bonus), it follows the same pattern: it reads the stored observations, stores an anomaly score, and may raise an alert.
+- The AI module (bonus) follows the same pattern inside the evaluation: before the rules, it scores the last minutes of each flight and stores the score; the rule `IA` raises the alert; after the rules, it judges the data of the alerts. If it fails, the rules R1 to R5 are evaluated all the same.
