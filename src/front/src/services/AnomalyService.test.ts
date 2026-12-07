@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ComparisonJson } from "@/models/Anomaly";
 import type { ApiClient } from "@/services/ApiClient";
 import { DataModeService } from "@/services/DataModeService";
+import { PreferenceStore } from "@/services/PreferenceStore";
 
 import { AnomalyService } from "./AnomalyService";
 
@@ -20,7 +21,9 @@ const COMPARISON: ComparisonJson = {
 
 function service(answer: unknown) {
   const client = { get: vi.fn(async () => answer) };
-  return { get: client.get, anomalies: new AnomalyService(client as unknown as ApiClient) };
+  // Without browser storage, the source chosen by a test cannot reach the next one.
+  const modes = new DataModeService(new PreferenceStore(null));
+  return { get: client.get, modes, anomalies: new AnomalyService(client as unknown as ApiClient, modes) };
 }
 
 afterEach(() => {
@@ -29,8 +32,8 @@ afterEach(() => {
 
 describe("AnomalyService", () => {
   it("asks for the comparison of the last hours of the source shown", async () => {
-    new DataModeService().set("replay");
-    const { get, anomalies } = service(COMPARISON);
+    const { get, modes, anomalies } = service(COMPARISON);
+    modes.set("replay");
 
     const comparison = await anomalies.comparison(24);
 
