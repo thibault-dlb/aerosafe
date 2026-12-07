@@ -151,6 +151,48 @@ def test_scattered_nonsense_is_never_confirmed() -> None:
     assert len(breaks) == 0
 
 
+def reports_every_30_s(altitude: list[float], heading: list[float] | None = None) -> Track:
+    count = len(altitude)
+    return Track(
+        np.arange(count) * 30.0,
+        np.array(altitude, dtype=float),
+        np.full(count, 220.0),
+        np.array(heading if heading is not None else [90.0] * count, dtype=float),
+    )
+
+
+def test_a_report_that_leaves_and_comes_straight_back_is_removed() -> None:
+    # 1 800 m in 30 s could be reached, not left again at once.
+    track = reports_every_30_s([11_887.0, 11_887.0, 10_040.0, 11_887.0, 11_887.0])
+
+    cleaned, breaks = TrackCleaner().clean(track)
+
+    assert np.isnan(cleaned.altitude).tolist() == [False, False, True, False, False]
+    assert len(breaks) == 0
+
+
+def test_a_manoeuvre_that_swings_within_what_an_aircraft_can_do_is_kept() -> None:
+    times = np.arange(0.0, 241, 5)
+    altitude = 8_000.0 + 200.0 * np.sin(2 * np.pi * times / 60)
+    heading = (0.0 + 25.0 * np.sin(2 * np.pi * times / 60)) % 360  # swings across north
+    track = Track(times, altitude, np.full(len(times), 220.0), heading)
+
+    cleaned, _ = TrackCleaner().clean(track)
+
+    np.testing.assert_array_equal(cleaned.altitude, altitude)
+    np.testing.assert_array_equal(cleaned.heading, heading)
+
+
+def test_a_newest_report_that_only_a_reversal_would_explain_waits_for_the_next() -> None:
+    climbing = [9_000.0, 9_300.0, 9_600.0]  # 10 m/s
+
+    spiked, _ = TrackCleaner().clean(reports_every_30_s([*climbing, 8_000.0]))
+    diving, _ = TrackCleaner().clean(reports_every_30_s([*climbing, 9_600.0, 8_600.0]))
+
+    assert np.isnan(spiked.altitude).tolist() == [False, False, False, True]
+    assert not np.isnan(diving.altitude).any()
+
+
 def windows_of(rates: np.ndarray) -> Windows:
     count = len(rates)
     context = np.column_stack([np.linspace(1000, 2000, count), np.linspace(200, 240, count)])

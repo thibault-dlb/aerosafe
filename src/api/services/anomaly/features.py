@@ -80,6 +80,8 @@ class Reach:
 
     rate: float  # per second
     slack: float
+    # No aircraft changes faster than this one way and, at once, as fast the other way.
+    reversal: float
     period: float | None = None  # set for an angle
 
     def allows(self, value_from: float, value_to: float, seconds: float) -> bool:
@@ -99,20 +101,54 @@ class TrackCleaner:
     11 575 m. The limits are well beyond the thresholds of rules R3 to R5, so real manoeuvres
     stay. When several reports in a row agree on a new level, it is accepted and a *break* is
     noted there: what happened in between is unknown.
+
+    The longer between two reports, the more a value may have moved: 30 s apart, a level flight
+    could seem to drop 1 800 m and come back. Such a report, that leaves and returns at once, is
+    removed too, as is a newest report that only an impossible reversal would explain.
     """
 
-    ALTITUDE = Reach(rate=60.0, slack=60.0)  # m/s, m
-    SPEED = Reach(rate=6.0, slack=8.0)  # m/s², m/s
-    HEADING = Reach(rate=12.0, slack=8.0, period=360.0)  # °/s, °
+    ALTITUDE = Reach(rate=60.0, slack=60.0, reversal=25.0)  # m/s, m, m/s
+    SPEED = Reach(rate=6.0, slack=8.0, reversal=2.0)  # m/s², m/s, m/s²
+    HEADING = Reach(rate=12.0, slack=8.0, reversal=6.0, period=360.0)  # °/s, °, °/s
     CONFIRMATIONS = 3
 
     def clean(self, track: Track) -> tuple[Track, np.ndarray]:
         """The track with NaN in place of the rejected values, and the instants of the breaks."""
-        altitude, first = self._gate(track.times, track.altitude, self.ALTITUDE)
-        speed, second = self._gate(track.times, track.speed, self.SPEED)
-        heading, third = self._gate(track.times, track.heading, self.HEADING)
-        breaks = np.array(sorted({*first, *second, *third}), dtype=np.float64)
-        return replace(track, altitude=altitude, speed=speed, heading=heading), breaks
+        cleaned, breaks = {}, set()
+        for name, reach in (
+            ("altitude", self.ALTITUDE),
+            ("speed", self.SPEED),
+            ("heading", self.HEADING),
+        ):
+            values, found = self._gate(track.times, getattr(track, name), reach)
+            cleaned[name] = self._without_spikes(track.times, values, reach)
+            breaks.update(found)
+        return replace(track, **cleaned), np.array(sorted(breaks), dtype=np.float64)
+
+    @staticmethod
+    def _without_spikes(times: np.ndarray, values: np.ndarray, reach: Reach) -> np.ndarray:
+        known = np.flatnonzero(~np.isnan(values))
+        if len(known) < 3:
+            return values
+        rates = reach.difference(values[known[:-1]], values[known[1:]]) / np.diff(times[known])
+        before, after = rates[:-1], rates[1:]
+        there_and_back = (before * after < 0) & (
+            np.minimum(np.abs(before), np.abs(after)) > reach.reversal
+        )
+        rejected = known[1:-1][there_and_back]
+        # Nothing after the newest report confirms it yet. After a spike, it is the way back.
+        newest = (
+            not there_and_back[-1]
+            and abs(rates[-1]) > reach.reversal
+            and abs(rates[-1] - rates[-2]) > 2 * reach.reversal
+        )
+        if newest:
+            rejected = np.append(rejected, known[-1])
+        if not len(rejected):
+            return values
+        cleaned = values.copy()
+        cleaned[rejected] = np.nan
+        return cleaned
 
     def _gate(
         self, times: np.ndarray, values: np.ndarray, reach: Reach
