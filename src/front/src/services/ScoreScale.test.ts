@@ -18,6 +18,7 @@ describe("ScoreScale", () => {
     expect(ScoreScale.format(42.4, "en")).toBe("42");
     expect(ScoreScale.format(99.95, "en")).toBe("99.95");
     expect(ScoreScale.format(99.9, "fr")).toBe("99,9");
+    expect(ScoreScale.column(99.95, "fr")).toBe("99,950");
   });
 
   it("writes a share as a percentage", () => {

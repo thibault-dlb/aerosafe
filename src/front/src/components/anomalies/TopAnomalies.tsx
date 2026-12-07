@@ -37,7 +37,7 @@ export default function TopAnomalies({ anomalies }: { anomalies: Anomaly[] }) {
               </Link>
             </td>
             <td className="mono">{Formatter.date(anomaly.at)}</td>
-            <td className={`${styles.number} mono`}>{ScoreScale.format(anomaly.score, language)}</td>
+            <td className={`${styles.number} mono`}>{ScoreScale.column(anomaly.score, language)}</td>
             <td>{t(`factor.${anomaly.factor}` as TranslationKey)}</td>
             <td>
               <Link to={`/flights/${anomaly.flightId}`} aria-label={t("anomalies.top.flightLabel", { aircraft: anomaly.icao24 })}>

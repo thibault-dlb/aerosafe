@@ -42,7 +42,8 @@
   align-items: start;
 }
 
-@container (max-width: 960px) {
+/* Under this width the table of the rules no longer fits beside the distribution. */
+@container (max-width: 1280px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }

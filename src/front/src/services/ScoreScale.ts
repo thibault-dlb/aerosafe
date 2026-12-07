@@ -20,6 +20,11 @@ export class ScoreScale {
     return score.toLocaleString(language, { maximumFractionDigits: score >= 99 ? 3 : 0 });
   }
 
+  /** A score in a column of scores: always three decimals, so that they line up. */
+  static column(score: number, language: string): string {
+    return score.toLocaleString(language, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  }
+
   /** A share from 0 to 1 as a percentage. */
   static percent(share: number, language: string, digits = 0): string {
     return share.toLocaleString(language, { style: "percent", maximumFractionDigits: digits });
