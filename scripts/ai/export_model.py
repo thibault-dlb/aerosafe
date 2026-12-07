@@ -102,7 +102,7 @@ def metrics_of(report_path: Path, name: str) -> dict:
         return round(float(np.mean(list(values.values()))), 3)
 
     return {
-        "test_data": "August 2022, never used for the training",
+        "test_data": report["test_data"],
         "false_alarms_per_hour": {
             "model": round(result["false_alarms_per_hour"], 3),
             "rules_r3_r5": round(report["rules"]["false_alarms_per_hour"], 3),

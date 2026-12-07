@@ -17,10 +17,15 @@
 # ///
 """Compare the candidate detectors with each other and with rules R3 to R5.
 
-Training and calibration use every month but August; August is only used to measure.
+Training and calibration use every month but August; the detector is chosen on August.
 
     uv run scripts/ai/lab.py                    # every detector, windows of 5 minutes
     uv run scripts/ai/lab.py --steps 12         # windows of 2 minutes
+    uv run scripts/ai/lab.py --only "robust z-score" --confirm 2 4 6 9 10 12
+
+Choosing on August flatters the figures of the winner. `--confirm` measures again on the flights of
+other months kept aside from the training (they only calibrate the scores): those played no part
+in the choice.
 
 Two measures decide:
 - detection: share of the injected anomalies seen while they last;
@@ -40,6 +45,7 @@ from dataset import (
     WindowBuilder,
     Windows,
     flights_of,
+    is_calibration,
     plausible,
     sample_windows,
     thinned,
@@ -98,29 +104,58 @@ def candidates(epochs: int) -> list:
         Ensemble([four, forecast, robust], "mean"),
         Ensemble([four, longer, robust], "max"),
         Ensemble([tiny, forecast, longer, robust], "mean"),
+        # The forecasters see sudden changes, the autoencoder odd shapes that last.
+        Ensemble([sure_short, sure], "mean"),
+        Ensemble([sure_short, sure_all], "mean"),
+        Ensemble([sure, sure_all], "mean"),
+        Ensemble([sure_short, sure, sure_all], "mean"),
+        Ensemble([sure_short, sure, sure_all, robust], "mean"),
+        Ensemble([sure_short, sure, sure_all], "max"),
+        Ensemble([sure, sure_all], "max"),
     ]
 
 
+def selected(detectors: list, names: list[str] | None) -> list:
+    """The detectors asked for, each ensemble after its members."""
+    if not names:
+        return detectors
+    unknown = set(names) - {detector.name for detector in detectors}
+    if unknown:
+        raise SystemExit(f"unknown detectors: {sorted(unknown)}")
+    wanted: list = []
+    for detector in detectors:
+        if detector.name in names:
+            wanted += [
+                part for part in [*getattr(detector, "members", []), detector] if part not in wanted
+            ]
+    return wanted
+
+
 class TestBench:
-    """The August flights the detectors are measured on, the same for every one of them."""
+    """The flights the detectors are measured on, the same for every one of them: those of the
+    months given, or only the ones kept aside from the training."""
 
     def __init__(
         self,
         builder: WindowBuilder,
-        month: int,
+        months: list[int],
         clean: int,
         injected: int,
         report_step: int = 5,
         seed: int = 1,
+        kept_aside: bool = False,
     ) -> None:
         self.builder = builder
         rng = np.random.default_rng(seed)
         duration = builder.spec.duration_seconds
         longest = max(scenario.duration for scenario in SCENARIOS)
+        # `thinned` copies: a few flights of a month do not keep the whole month in memory.
         usable = [
-            track if report_step == 5 else thinned(track, report_step)
-            for _, track in flights_of(month)
-            if track.times[-1] - track.times[0] > duration + longest + 120
+            track if report_step == 5 and not kept_aside else thinned(track, report_step)
+            for month in months
+            for flight_id, track in flights_of(month)
+            if (not kept_aside or is_calibration(flight_id))
+            and track.times[-1] - track.times[0] > duration + longest + 120
         ]
         rng.shuffle(usable)
         usable = usable[: clean + 12_000]  # plenty for the cases, and lighter on memory
@@ -250,9 +285,19 @@ def main(args: argparse.Namespace) -> None:
     normaliser = Normaliser.fit(train)
     print(f"{len(train):,} training windows ({time.monotonic() - started:.0f} s)", flush=True)
 
-    bench = TestBench(
-        builder, args.test_month, args.clean, args.injected, report_step=args.report_step
-    )
+    months = args.confirm or [args.test_month]
+
+    def bench_of(report_step: int) -> TestBench:
+        return TestBench(
+            builder,
+            months,
+            args.clean,
+            args.injected,
+            report_step=report_step,
+            kept_aside=bool(args.confirm),
+        )
+
+    bench = bench_of(args.report_step)
     rules = bench.rules()
     budget = rules["false_alarms_per_hour"]
     print(
@@ -261,6 +306,11 @@ def main(args: argparse.Namespace) -> None:
     )
 
     report = {
+        "test_data": (
+            f"flights of months {months} of 2022 used neither to train nor to choose"
+            if args.confirm
+            else "August 2022, never used for the training"
+        ),
         "spec": vars(builder.spec),
         "clip": args.clip,
         "windows": len(train),
@@ -268,10 +318,10 @@ def main(args: argparse.Namespace) -> None:
         "detectors": {},
     }
     # The same detectors, fitted once, also read data reported every 30 s, as OpenSky sends it.
-    slow = TestBench(builder, args.test_month, args.clean, args.injected, report_step=30)
+    slow = bench_of(30)
     slow_rules = slow.rules()
     report["rules_30s"] = slow_rules
-    for detector in candidates(args.epochs):
+    for detector in selected(candidates(args.epochs), args.only):
         began = time.monotonic()
         detector.fit(train, normaliser)
         errors = bench.errors(detector)
@@ -319,10 +369,13 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--windows", type=int, default=2_000_000)
     parser.add_argument("--clean", type=int, default=2000, help="untouched flights of August")
     parser.add_argument("--injected", type=int, default=500, help="cases per anomaly")
+    parser.add_argument("--only", nargs="+", help="names of the detectors to measure")
+    parser.add_argument("--confirm", type=int, nargs="+", help="months of flights kept aside")
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
     if args.output is None:
         suffix = "" if args.clip == Normaliser.CLIP else f"-clip{args.clip:g}"
+        suffix += "-confirm" if args.confirm else "-only" if args.only else ""
         name = f"lab-{args.step}x{args.steps}{suffix}.json"
         args.output = ROOT / "data" / "ai" / "reports" / name
     return args

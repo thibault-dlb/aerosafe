@@ -109,7 +109,7 @@ def sample_windows(
     months: list[int],
     per_flight: int,
     calibration: bool = False,
-    workers: int = 3,
+    workers: int = 2,  # each one holds a month of points in memory
 ) -> Windows:
     """At most `per_flight` windows of each flight, at random instants.
 
