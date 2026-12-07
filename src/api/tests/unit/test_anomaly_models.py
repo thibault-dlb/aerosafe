@@ -1,7 +1,7 @@
 """Files of the trained models, the anomaly model, the verdict model and the rule IA."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -255,6 +255,26 @@ def test_the_rule_ia_compares_the_score_with_its_threshold() -> None:
         "IA anomaly score for 3c6444: 99.95 above the threshold of 99.9 (heading)"
     )
     assert rule.check(snapshot(None), 99.9, NOW) is None
+    # Reports of ten minutes ago: nothing to say about now.
+    assert rule.check(scored, 99.9, NOW + timedelta(minutes=10)) is None
+
+
+@pytest.mark.parametrize(
+    ("latest", "acceleration", "covered"),
+    [
+        (220.0, 0.0, True),  # an airliner
+        (60.0, 0.0, False),  # a light aircraft or a helicopter
+        (70.0, -0.2, True),  # an airliner slowing down to land: 130 m/s five minutes ago
+    ],
+)
+def test_only_the_aircraft_it_learnt_from_are_covered(
+    latest: float, acceleration: float, covered: bool
+) -> None:
+    window = windows()
+    window.rates[0, 1] = acceleration
+    window.context[0, 1] = latest
+
+    assert model().covers(window)[0] == covered
 
 
 def test_the_windows_of_a_level_track_are_ordinary() -> None:

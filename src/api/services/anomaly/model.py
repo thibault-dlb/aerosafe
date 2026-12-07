@@ -130,6 +130,9 @@ class Extremes:
 
 class AnomalyModel:
     NAME = "anomaly"
+    # Ground speed, in metres per second, that an aircraft like those of the training data goes
+    # past: see `covers`.
+    LEARNT_SPEED = 90.0
 
     def __init__(
         self,
@@ -150,6 +153,20 @@ class AnomalyModel:
         self.combine = combine
         self._errors = calibration_errors
         self._levels = calibration_levels
+
+    def covers(self, windows: Windows) -> np.ndarray:
+        """Which windows are of an aircraft like those the model learnt from.
+
+        The training data only hold airliners: the ordinary flying of a light aircraft or of a
+        helicopter looks like nothing in them. Their speed tells them apart, as no type is known
+        in every source. A window is covered when a tenth of it or more is above `LEARNT_SPEED`,
+        which keeps an airliner slowing down to land.
+        """
+        # The speed at each step, going back from the latest one through the accelerations.
+        lost = np.cumsum(windows.rates[:, 1, ::-1], axis=1) * self.spec.step_seconds
+        latest = windows.context[:, 1:2]
+        speeds = np.concatenate([latest, latest - lost], axis=1)
+        return np.quantile(speeds, 0.9, axis=1) >= self.LEARNT_SPEED
 
     @classmethod
     def load(cls, artifact: Artifact) -> "AnomalyModel":

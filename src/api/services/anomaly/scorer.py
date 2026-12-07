@@ -96,7 +96,8 @@ class AnomalyScorer:
     async def _windows(
         self, due: list[AircraftSnapshot], mode: DataMode
     ) -> tuple[list[tuple[AircraftSnapshot, datetime]], list[Windows]]:
-        """The window that ends at the latest report of each aircraft that has enough of them."""
+        """The window that ends at the latest report of each aircraft that has enough of them,
+        among the aircraft the model knows."""
         spec = self._model.spec
         instants = [snapshot.latest.last_contact_at for snapshot in due]
         span = timedelta(seconds=spec.duration_seconds + spec.max_gap_seconds)
@@ -117,9 +118,15 @@ class AnomalyScorer:
             if not len(usable):
                 continue
             window = self._builder.build(track, np.array([usable[-1]]))
-            if window.valid[0]:
-                scored.append((snapshot, datetime.fromtimestamp(usable[-1], UTC)))
-                windows.append(window)
+            if not window.valid[0]:
+                continue
+            at = datetime.fromtimestamp(usable[-1], UTC)
+            if not self._model.covers(window)[0]:
+                # No point in reading this aircraft again before the next period.
+                self._throttle.mark(mode, snapshot.aircraft_id, at)
+                continue
+            scored.append((snapshot, at))
+            windows.append(window)
         return scored, windows
 
     async def _store(

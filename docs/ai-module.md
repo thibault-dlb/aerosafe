@@ -42,6 +42,12 @@ The model combines three small neural networks (337,000 parameters in all). Each
 
 Their errors are averaged, each divided by its own usual extreme, then turned into a **score**: the share of the ordinary windows kept aside that are less unusual than this one. A score of 99.9 means "one ordinary window in a thousand is as unusual". The **factor** (vertical, speed, heading or the whole profile) says what the networks failed to explain.
 
+## Which flights are scored
+
+The history only holds airliners. Run on live adsb.fi traffic, the first version of the module raised far too much: **about 5% of its scores were above 99.9**, where about 0.1% are expected. Airliners behaved as expected (0.06%); all the excess came from light aircraft and helicopters, whose ordinary flying (circuits, hovering, tight slow turns) the model had never seen.
+
+So the module only scores what it knows: a flight is scored when its ground speed went above **90 m/s** (175 knots) for at least a tenth of the last five minutes. No aircraft type is needed, so this works with every source. On a sample of live adsb.fi scores, everything under this limit was a light aircraft or a helicopter, and an airliner slowing down to land is still scored. Rules R1 to R5 still apply to every aircraft.
+
 ## Measurement error or real situation
 
 `services/anomaly/evidence.py` reads the reports around the instant of the alert and measures clues: does the jump come back, does it last, does the movement go on, does the reported speed and heading agree with the distance covered on the map, are some values physically impossible. A small network gives the probability of a measurement error.
@@ -154,6 +160,7 @@ Nobody knows the truth for these real triggers: the table says what the classifi
 - **No real anomaly is labelled.** The figures say how the model does on anomalies we designed; they do not say how often it is right in real life, nor that an "untouched" flight held nothing unusual.
 - The error classifier is measured on errors we added. On the real alerts of the history, nobody knows the truth.
 - The module sees movements only: lost contact (R1) and missing position (R2) stay the business of the rules.
+- Light aircraft, helicopters and slow flight are not scored. The verdict on the data of their R3 to R5 alerts is given, but it was learnt on airliners.
 - Small, slow deviations are mostly missed, by the model and by the rules.
 - With reports every 30 s (OpenSky), less is seen: at equal false alarms the model does no better than the rules on average (14.0% against 13.7%). With the OpenSky profile that collects every 120 s, flights are not scored.
 - Ground speed includes the wind, and the history has no flight on the ground: aircraft on the ground are not scored.

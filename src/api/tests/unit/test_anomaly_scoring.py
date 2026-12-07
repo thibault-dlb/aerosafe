@@ -109,6 +109,19 @@ async def test_an_aircraft_without_a_window_is_not_scored(tmp_path: Path, tracks
     session.execute.assert_not_awaited()
 
 
+async def test_a_slow_aircraft_is_left_alone_until_the_next_period(tmp_path: Path) -> None:
+    slow = track()
+    slow.speed[:] = 55.0
+    throttle = ScoringThrottle()
+    scoring, session, _ = scorer(tmp_path, {1: slow}, throttle)
+
+    [annotated] = await scoring.annotate([snapshot(1)], DataMode.ADSBFI)
+
+    assert annotated.anomaly is None
+    session.execute.assert_not_awaited()
+    assert not throttle.due(DataMode.ADSBFI, 1, NOW + 5 * SECOND)
+
+
 async def test_nothing_is_read_when_no_aircraft_is_due(tmp_path: Path) -> None:
     throttle = ScoringThrottle(period_seconds=30)
     throttle.mark(DataMode.OPENSKY, 1, NOW - 10 * SECOND)
