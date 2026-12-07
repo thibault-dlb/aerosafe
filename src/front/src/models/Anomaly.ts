@@ -1,0 +1,208 @@
+/** What explains an anomaly score most; the codes of `R_FACTEUR_ANOMALIE`. */
+export type AnomalyFactor = "VERTICAL" | "SPEED" | "HEADING" | "PROFILE";
+
+/** JSON of `GET /v1/anomalies/model`. */
+export interface AnomalyStatusJson {
+  available: boolean;
+  model: {
+    version: string;
+    algorithm: string;
+    data_from: string;
+    data_to: string;
+    windows: number;
+    metrics: ModelMetricsJson;
+  } | null;
+  verdict_metrics: VerdictMetricsJson | null;
+  threshold: number | null;
+  rule_active: boolean;
+}
+
+/** Results measured on data the model never saw. A model may come without them. */
+export interface ModelMetricsJson {
+  false_alarms_per_hour?: { model: number; rules_r3_r5: number };
+  mean_detection?: { model: number; rules_r3_r5: number };
+  detection?: DetectionJson[];
+}
+
+export interface VerdictMetricsJson {
+  accuracy_when_decided?: number;
+  decided?: number;
+  real_called_error?: number;
+}
+
+/** How often one kind of anomaly, added to real flights, is detected. */
+export interface DetectionJson {
+  kind: string;
+  amount: number;
+  seconds: number;
+  model: number;
+  rules_r3_r5: number;
+}
+
+export interface ScoreJson {
+  at: string;
+  score: number;
+  factor: AnomalyFactor;
+}
+
+export interface FlightScoresJson {
+  flight_id: string;
+  threshold: number | null;
+  items: ScoreJson[];
+}
+
+export interface RuleCountJson {
+  rule_code: string;
+  alerts: number;
+  probable_errors: number;
+  real: number;
+  unsure: number;
+}
+
+export interface ComparisonJson {
+  start: string;
+  end: string;
+  threshold: number | null;
+  scored_windows: number;
+  scored_aircraft: number;
+  rules: RuleCountJson[];
+  overlap: {
+    tolerance_seconds: number;
+    both: number;
+    ai_only: number;
+    rules_only: number;
+    rules_only_errors: number;
+  };
+  histogram: { lower: number; upper: number; count: number }[];
+  top: {
+    aircraft_id: string;
+    icao24: string;
+    flight_id: string;
+    at: string;
+    score: number;
+    factor: AnomalyFactor;
+  }[];
+}
+
+/** The model that scores the traffic. */
+export class DetectionModel {
+  constructor(
+    readonly version: string,
+    readonly algorithm: string,
+    readonly dataFrom: Date,
+    readonly dataTo: Date,
+    readonly windows: number,
+    readonly metrics: ModelMetricsJson,
+  ) {}
+}
+
+/** What the AI module is using, and how the rule `IA` is set. */
+export class AnomalyStatus {
+  constructor(
+    readonly available: boolean,
+    readonly model: DetectionModel | null,
+    readonly verdictMetrics: VerdictMetricsJson | null,
+    readonly threshold: number | null,
+    readonly ruleActive: boolean,
+  ) {}
+
+  static fromJson(json: AnomalyStatusJson): AnomalyStatus {
+    const model = json.model
+      ? new DetectionModel(
+          json.model.version,
+          json.model.algorithm,
+          new Date(json.model.data_from),
+          new Date(json.model.data_to),
+          json.model.windows,
+          json.model.metrics,
+        )
+      : null;
+    return new AnomalyStatus(json.available, model, json.verdict_metrics, json.threshold, json.rule_active);
+  }
+}
+
+/** The score of a flight at one instant: 0 to 100, the share of ordinary situations less unusual. */
+export class ScorePoint {
+  constructor(
+    readonly at: Date,
+    readonly score: number,
+    readonly factor: AnomalyFactor,
+  ) {}
+}
+
+export class FlightScores {
+  constructor(
+    readonly threshold: number | null,
+    readonly points: ScorePoint[],
+  ) {}
+
+  static fromJson(json: FlightScoresJson): FlightScores {
+    return new FlightScores(
+      json.threshold,
+      json.items.map((item) => new ScorePoint(new Date(item.at), item.score, item.factor)),
+    );
+  }
+}
+
+export interface ScoreBin {
+  lower: number;
+  upper: number;
+  count: number;
+}
+
+/** The most unusual moment of one flight over the period. */
+export class Anomaly {
+  constructor(
+    readonly aircraftId: string,
+    readonly icao24: string,
+    readonly flightId: string,
+    readonly at: Date,
+    readonly score: number,
+    readonly factor: AnomalyFactor,
+  ) {}
+}
+
+/** UC-07: the rules and the model over the same period and the same traffic. */
+export class Comparison {
+  constructor(
+    readonly start: Date,
+    readonly end: Date,
+    readonly threshold: number | null,
+    readonly scoredWindows: number,
+    readonly scoredAircraft: number,
+    readonly rules: RuleCountJson[],
+    readonly toleranceSeconds: number,
+    readonly both: number,
+    readonly aiOnly: number,
+    readonly rulesOnly: number,
+    readonly rulesOnlyErrors: number,
+    readonly histogram: ScoreBin[],
+    readonly top: Anomaly[],
+  ) {}
+
+  static fromJson(json: ComparisonJson): Comparison {
+    return new Comparison(
+      new Date(json.start),
+      new Date(json.end),
+      json.threshold,
+      json.scored_windows,
+      json.scored_aircraft,
+      json.rules,
+      json.overlap.tolerance_seconds,
+      json.overlap.both,
+      json.overlap.ai_only,
+      json.overlap.rules_only,
+      json.overlap.rules_only_errors,
+      json.histogram,
+      json.top.map(
+        (item) =>
+          new Anomaly(item.aircraft_id, item.icao24, item.flight_id, new Date(item.at), item.score, item.factor),
+      ),
+    );
+  }
+
+  /** The alerts of the rule `IA`, whether a movement rule saw the same situation or not. */
+  get aiAlerts(): number {
+    return this.both + this.aiOnly;
+  }
+}

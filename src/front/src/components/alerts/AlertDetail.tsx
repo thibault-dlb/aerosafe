@@ -10,6 +10,7 @@ import { usePreferences } from "@/hooks/usePreferences";
 import type { Alert } from "@/models/Alert";
 import { Formatter } from "@/services/Formatter";
 import { RuleLabels } from "@/services/RuleLabels";
+import { ScoreScale } from "@/services/ScoreScale";
 
 import styles from "./AlertDetail.module.css";
 
@@ -27,7 +28,7 @@ const GAUGE_HEADROOM = 1.2;
 
 /** The details of one alert: what was observed against the threshold, the rule, the aircraft and the message. */
 export default function AlertDetail({ alert, onClose, onProcess, processing = false }: AlertDetailProps) {
-  const { t, units } = usePreferences();
+  const { t, units, language } = usePreferences();
   const { observedValue, threshold, unit } = alert;
   // A descent has a negative vertical rate: the gauge compares its size with the threshold.
   const size = observedValue === null ? null : Math.abs(observedValue);
@@ -91,6 +92,22 @@ export default function AlertDetail({ alert, onClose, onProcess, processing = fa
             </div>
           )}
         </div>
+
+        {alert.verdict && (
+          <div className={alert.verdict === "ERROR" ? `${styles.verdict} ${styles.verdictDoubt}` : styles.verdict}>
+            <h3>{t("alerts.verdict.title")}</h3>
+            <p>
+              <strong>{t(`alerts.verdict.${alert.verdict}`)}</strong>
+              {" · "}
+              {t(`alerts.verdict.explain.${alert.verdict}`)}
+            </p>
+            {alert.errorProbability !== null && (
+              <p className={styles.muted}>
+                {t("alerts.verdict.probability", { percent: ScoreScale.percent(alert.errorProbability, language) })}
+              </p>
+            )}
+          </div>
+        )}
 
         <RuleDiagram code={alert.ruleCode} className={styles.diagram} />
 

@@ -138,3 +138,31 @@ describe("AlertDetail", () => {
     expect(screen.getByRole("link", { name: "Pas pertinent ? Ajuster le seuil de R3" })).toHaveAttribute("href", "/rules");
   });
 });
+
+describe("AlertDetail and the AI module", () => {
+  const judged = (verdict: "ERROR" | "REAL" | "UNSURE" | null, probability: number | null) =>
+    new Alert("A2", "IA", TRIGGERED, "IA anomaly score", "01JC0000000000000000000001", "3c6444", null, "Anomaly", 99.95, 99.9, "score", "MEDIUM", null, null, verdict, probability);
+
+  it("says when the data behind the alert look wrong", () => {
+    show(judged("ERROR", 0.93));
+
+    expect(screen.getByText("Erreur de mesure probable")).toBeInTheDocument();
+    expect(screen.getByText(/Probabilité d'erreur de mesure : 93\s?%/)).toBeInTheDocument();
+    // A score keeps its decimals against its threshold, and the rule has its name.
+    expect(screen.getByText("99.95")).toBeInTheDocument();
+    expect(screen.getByText("IA · Anomalie vue par l'IA")).toBeInTheDocument();
+  });
+
+  it("says when the data hold together, or when nothing can be said", () => {
+    show(judged("REAL", null));
+
+    expect(screen.getByText("Données cohérentes")).toBeInTheDocument();
+    expect(screen.queryByText(/Probabilité/)).not.toBeInTheDocument();
+  });
+
+  it("shows nothing about an alert the module did not judge", () => {
+    show(judged(null, null));
+
+    expect(screen.queryByText("Fiabilité des données")).not.toBeInTheDocument();
+  });
+});

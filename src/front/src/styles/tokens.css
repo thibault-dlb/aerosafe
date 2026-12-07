@@ -83,10 +83,11 @@
   --basemap-panel-text: #f1e6cf;
   --basemap-panel-muted: #b9a57c;
 
-  /* One colour for each rule R1 to R5 (charts), checked for colour blindness. */
+  /* One colour for each rule R1 to R5 and IA (charts), checked for colour blindness. */
   --rule-1: #22a596;
   --rule-2: #b98a1f;
   --rule-3: #9d6ee0;
   --rule-4: #d9684a;
   --rule-5: #4f8fe8;
+  --rule-ia: #d6589f;
 }

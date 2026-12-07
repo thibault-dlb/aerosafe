@@ -1,0 +1,62 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { ComparisonJson } from "@/models/Anomaly";
+import type { ApiClient } from "@/services/ApiClient";
+import { DataModeService } from "@/services/DataModeService";
+
+import { AnomalyService } from "./AnomalyService";
+
+const COMPARISON: ComparisonJson = {
+  start: "2022-08-10T00:00:00Z",
+  end: "2022-08-11T00:00:00Z",
+  threshold: 99.9,
+  scored_windows: 1200,
+  scored_aircraft: 40,
+  rules: [{ rule_code: "R3", alerts: 3, probable_errors: 2, real: 1, unsure: 0 }],
+  overlap: { tolerance_seconds: 120, both: 2, ai_only: 5, rules_only: 1, rules_only_errors: 1 },
+  histogram: [{ lower: 0, upper: 50, count: 600 }],
+  top: [{ aircraft_id: "A", icao24: "3c6444", flight_id: "F", at: "2022-08-10T12:00:00Z", score: 99.99, factor: "HEADING" }],
+};
+
+function service(answer: unknown) {
+  const client = { get: vi.fn(async () => answer) };
+  return { get: client.get, anomalies: new AnomalyService(client as unknown as ApiClient) };
+}
+
+afterEach(() => {
+  DataModeService.reset();
+});
+
+describe("AnomalyService", () => {
+  it("asks for the comparison of the last hours of the source shown", async () => {
+    new DataModeService().set("replay");
+    const { get, anomalies } = service(COMPARISON);
+
+    const comparison = await anomalies.comparison(24);
+
+    expect(get).toHaveBeenCalledWith("/v1/anomalies/comparison?hours=24&source=replay");
+    expect(comparison.aiAlerts).toBe(7);
+    expect(comparison.rulesOnlyErrors).toBe(1);
+    expect(comparison.top[0].at).toEqual(new Date("2022-08-10T12:00:00Z"));
+  });
+
+  it("reads the scores of a flight", async () => {
+    const { get, anomalies } = service({ flight_id: "F", threshold: 99.9, items: [{ at: "2022-08-10T12:00:00Z", score: 12, factor: "SPEED" }] });
+
+    const scores = await anomalies.flightScores("F");
+
+    expect(get).toHaveBeenCalledWith("/v1/anomalies/scores?flight=F&source=adsbfi");
+    expect(scores.threshold).toBe(99.9);
+    expect(scores.points[0].score).toBe(12);
+  });
+
+  it("describes the model, or says there is none", async () => {
+    const model = { version: "v1", algorithm: "a", data_from: "2022-01-01T00:00:00Z", data_to: "2022-12-31T00:00:00Z", windows: 10, metrics: {} };
+    const loaded = await service({ available: true, model, verdict_metrics: { decided: 0.9 }, threshold: 99.9, rule_active: true }).anomalies.status();
+    const none = await service({ available: false, model: null, verdict_metrics: null, threshold: null, rule_active: false }).anomalies.status();
+
+    expect(loaded.model?.dataFrom.getUTCFullYear()).toBe(2022);
+    expect(loaded.verdictMetrics?.decided).toBe(0.9);
+    expect(none.model).toBeNull();
+  });
+});

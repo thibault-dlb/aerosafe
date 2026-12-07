@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import AircraftBanner from "@/components/aircraft/AircraftBanner";
+import ScoreChart from "@/components/anomalies/ScoreChart";
 import AircraftMap from "@/components/map/AircraftMap";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import EmptyState from "@/components/ui/EmptyState";
@@ -10,11 +11,14 @@ import Notice from "@/components/ui/Notice";
 import Panel from "@/components/ui/Panel";
 import Pill from "@/components/ui/Pill";
 import StatTile from "@/components/ui/StatTile";
+import { useAuth } from "@/hooks/useAuth";
 import { usePreferences } from "@/hooks/usePreferences";
 import type { TranslationKey } from "@/i18n/fr";
 import type { Observation } from "@/models/Aircraft";
+import type { FlightScores } from "@/models/Anomaly";
 import type { FlightDetail as Flight } from "@/models/Flight";
 import type { AircraftService } from "@/services/AircraftService";
+import { AnomalyService } from "@/services/AnomalyService";
 import { ArchivedAircraftService } from "@/services/ArchivedAircraftService";
 import { Formatter } from "@/services/Formatter";
 import type { MapPosition } from "@/services/MapService";
@@ -53,10 +57,11 @@ function speedUnit(units: UnitSystem): string {
 
 export interface FlightDetailProps {
   service?: AircraftService;
+  anomalyService?: AnomalyService;
 }
 
 /** UC-02: the trajectory of a flight on the map, its profiles and its statistics. */
-export default function FlightDetail({ service }: FlightDetailProps) {
+export default function FlightDetail({ service, anomalyService }: FlightDetailProps) {
   const { t, units } = usePreferences();
   const { flightId = "" } = useParams();
   const api = useMemo(() => service ?? new ArchivedAircraftService(), [service]);
@@ -79,6 +84,28 @@ export default function FlightDetail({ service }: FlightDetailProps) {
       active = false;
     };
   }, [api, flightId]);
+
+  // The score of the model is part of the supervision: only a Supervisor asks for it.
+  const supervisor = useAuth().user?.isSupervisor ?? false;
+  const anomalies = useMemo(() => anomalyService ?? new AnomalyService(), [anomalyService]);
+  const [scores, setScores] = useState<FlightScores | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setScores(null);
+    if (supervisor) {
+      anomalies.flightScores(flightId).then(
+        (loaded) => {
+          if (active) setScores(loaded);
+        },
+        // A flight read from the browser has no score in the base: the page does without.
+        () => undefined,
+      );
+    }
+    return () => {
+      active = false;
+    };
+  }, [anomalies, flightId, supervisor]);
 
   const segments = useMemo(
     () => (flight ? flight.segments().map((segment) => segment.map(toPosition)) : []),
@@ -214,6 +241,13 @@ export default function FlightDetail({ service }: FlightDetailProps) {
           />
         </div>
       </Panel>
+
+      {scores && scores.points.length > 0 && (
+        <Panel title={t("flight.scores.title")}>
+          <p className={styles.hint}>{t("flight.scores.hint")}</p>
+          <ScoreChart points={scores.points} threshold={scores.threshold} />
+        </Panel>
+      )}
     </main>
   );
 }

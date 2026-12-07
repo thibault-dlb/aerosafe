@@ -1,0 +1,101 @@
+.muted {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.number {
+  text-align: right;
+}
+
+/* The tables of the module name their rows: such a header reads as a cell, not as a column title. */
+.range,
+.rule {
+  font-weight: 400;
+  text-align: left;
+}
+
+tbody .range,
+tbody .rule {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  letter-spacing: normal;
+}
+
+tbody .rule {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tag {
+  margin-left: var(--space-2);
+  color: var(--color-warning);
+  font-size: var(--text-xs);
+}
+
+.barColumn {
+  width: 35%;
+}
+
+/* A thin bar anchored on the left, its figure after it. */
+.meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 8rem;
+}
+
+.meter i {
+  display: block;
+  height: 0.5rem;
+  border-radius: 0 4px 4px 0;
+}
+
+.meter span {
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/* The room left to the widest bar: its figure still fits on the line. */
+.meter i {
+  max-width: calc(100% - 4.5rem);
+}
+
+.barAi {
+  background: var(--rule-ia);
+}
+
+.barQuiet {
+  background: var(--color-text-muted);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.subtitle {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.total {
+  border-top: 2px solid var(--color-border);
+}
+
+.verdict {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-sm);
+}

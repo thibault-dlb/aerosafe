@@ -144,6 +144,11 @@ export default function AlertTable({
                     {alert.ruleCode}
                   </span>
                 )}
+                {alert.verdict === "ERROR" && (
+                  <span className={styles.doubt} title={t("alerts.verdict.ERROR")}>
+                    {t("alerts.verdict.tag")}
+                  </span>
+                )}
               </td>
               <td className={styles.mono}>{aircraft}</td>
               <td className={styles.mono}>{Formatter.date(alert.triggeredAt)}</td>
