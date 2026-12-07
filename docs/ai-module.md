@@ -48,6 +48,17 @@ The history only holds airliners. Run on live adsb.fi traffic, the first version
 
 So the module only scores what it knows: a flight is scored when its ground speed went above **90 m/s** (175 knots) for at least a tenth of the last five minutes. No aircraft type is needed, so this works with every source. On a sample of live adsb.fi scores, everything under this limit was a light aircraft or a helicopter, and an airliner slowing down to land is still scored. Rules R1 to R5 still apply to every aircraft.
 
+### Measured on live traffic
+
+In the running stack, over five minutes of adsb.fi on 2026-12-07 (4,706 scores of 514 aircraft):
+
+| Measure | Result |
+| --- | --- |
+| Scores of 99.9 or more | 0.13% (about 0.1% expected) |
+| Alerts raised | 4 for `IA`, 78 for R4, 35 for R5 |
+| Collection cycle with its evaluation, every 5 s | 1.65 s on average, 2.63 s at most (0.9 s on average without the module) |
+| Errors | None |
+
 ## Measurement error or real situation
 
 `services/anomaly/evidence.py` reads the reports around the instant of the alert and measures clues: does the jump come back, does it last, does the movement go on, does the reported speed and heading agree with the distance covered on the map, are some values physically impossible. A small network gives the probability of a measurement error.
