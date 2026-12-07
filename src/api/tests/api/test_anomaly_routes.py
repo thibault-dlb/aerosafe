@@ -138,11 +138,23 @@ async def test_a_replay_that_never_started_is_empty(client: httpx.AsyncClient) -
     assert comparison.json()["scored_windows"] == 0
 
 
+async def test_the_length_of_the_period_can_be_given_in_hours(
+    client: httpx.AsyncClient, service: FakeAnomalyService
+) -> None:
+    scoped(DataMode.REPLAY, T0)
+
+    await client.get("/api/v1/anomalies/comparison", params={"source": "replay", "hours": 1})
+
+    assert service.period == (T0 - timedelta(hours=1), T0, DataMode.REPLAY)
+
+
 @pytest.mark.parametrize(
     "period",
     [
         {"start": "2022-08-10T00:00:00Z", "end": "2022-08-09T00:00:00Z"},
         {"start": "2022-01-01T00:00:00Z", "end": "2022-08-09T00:00:00Z"},
+        {"hours": 0},
+        {"hours": 745},
     ],
 )
 async def test_a_period_must_go_forward_and_stay_short(

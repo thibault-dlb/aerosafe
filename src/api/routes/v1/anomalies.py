@@ -88,11 +88,19 @@ async def comparison(
     scope: Scope,
     start: Annotated[
         AwareDatetime | None,
-        Query(description="With a time zone. Default: 24 hours before end"),
+        Query(description="With a time zone. Default: `hours` before end"),
     ] = None,
     end: Annotated[
         AwareDatetime | None,
         Query(description="With a time zone. Default: now, or the simulated instant of a replay"),
+    ] = None,
+    hours: Annotated[
+        int | None,
+        Query(
+            ge=1,
+            le=MAX_PERIOD // timedelta(hours=1),
+            description="Length of the period without `start`. Default: 24",
+        ),
     ] = None,
 ) -> ComparisonOut:
     """Alerts of each rule, agreement between the rules and the model, distribution of the
@@ -101,7 +109,7 @@ async def comparison(
     # In a replay, what comes after the simulated instant has not happened yet.
     if scope.at is not None:
         end = min(end, scope.at)
-    start = start or end - DEFAULT_PERIOD
+    start = start or end - (DEFAULT_PERIOD if hours is None else timedelta(hours=hours))
     if start > end or end - start > MAX_PERIOD:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
