@@ -249,6 +249,7 @@ On the 965 alerts of `IA` of one day of live adsb.fi traffic, the undecided verd
 | Scoring and verdicts, inside the evaluation of the rules | `services/anomaly/scorer.py`, `judge.py`; hooks in `services/rules/engine.py` |
 | Rule `IA`, threshold editable by the Supervisor | `services/anomaly/rule.py`, migration `0072` |
 | API of the comparison | `/api/v1/anomalies`, see [API](api.md#anomalies-apiv1anomalies) |
+| Interface (Supervisor) | Page *Anomalies*; score, marks and dots on the flight page; *Seen by the AI* in the detail of an alert; filter of the doubtful measurements on the alerts page. See the [user guide](user-guide.md#anomalies) |
 | Tables | `MODELE_DETECTION`, `SCORE_ANOMALIE`, `R_FACTEUR_ANOMALIE`, `R_VERDICT_MESURE`, see [data model](data-model.md) |
 | Trained models (`anomaly`, `anomaly_slow`, `verdict`) | `services/anomaly/trained/`: a description in JSON and its arrays, checked with SHA-256. No pickle: loading a model runs no code |
 

@@ -115,11 +115,17 @@ Open **Anomalies** in the side bar to compare the two approaches on the data you
 
 1. Choose the period: 1 h, 24 h, 7 days or 31 days. **Actualiser** (*Refresh*) reads it again.
 2. The figures at the top count the alerts of the AI, those a movement rule (R3 to R5) also raised on the same aircraft within 2 minutes, those only one of the two raised, and the aircraft scored.
-3. **Vols les plus inhabituels** (*Most unusual flights*) lists the highest scores, with what stands out, and leads to each flight. The flight page then shows the score over time under the profiles.
-4. **Alertes par règle** (*Alerts per rule*) says how many alerts of each rule rest on consistent data and how many on a probable measurement error.
-5. **Le modèle** (*The model*) shows how the models were trained and what they detect compared with the rules: the airliners' one, then the one of the slow aircraft (light aircraft, helicopters).
+3. **Vols les plus inhabituels** (*Most unusual flights*) lists the highest scores with the registration and type of the aircraft, what stands out, and **Avis sur les données** (*Opinion on the data*): whether the alert of the AI at that moment rests on consistent data, on a probable measurement error, or whether the module cannot tell. Many of the very highest scores come from a wrong value: **Données cohérentes seulement** (*Consistent data only*) keeps the situations most likely to be real.
+4. **Alertes par règle** (*Alerts per rule*) says how many alerts of each rule rest on consistent data, on a probable measurement error, or are undecided, with a bar per rule that shows their shares. The module gives no opinion on R1 and R2.
+5. **Le modèle** (*The model*) shows, for **Avions de ligne** (*Airliners*) and for **Avions lents** (*Slow aircraft*: light aircraft, helicopters, slow flight), which aircraft the model reads, its method in words, its training data, what it detects compared with the rules R3 to R5 at the same number of false alarms, and how reliable the opinion on the data is for these aircraft.
 
-On the alerts page, an alert marked **Mesure douteuse** (*Doubtful data*) probably comes from a wrong value rather than from the aircraft. Its detail gives the probability. This is an opinion: the alert is still yours to examine and process.
+On a flight page, a Supervisor finds the score under the altitude and speed profiles, on the same time axis. Pointing at one of the three charts shows the same instant on the others. The moments above the threshold are marked by a vertical line on the profiles and by a dot on the trajectory, whose label gives the time, the score and what stood out. The first score comes after five minutes of flight.
+
+On the alerts page:
+
+- An alert marked **Mesure douteuse** (*Doubtful data*) probably comes from a wrong value rather than from the aircraft. Its detail gives the probability. This is an opinion: the alert is still yours to examine and process.
+- **Masquer les mesures douteuses** (*Hide doubtful measurements*) leaves these alerts out of the list. Alerts without an opinion stay.
+- The detail of an alert, whatever its rule, has **Vu par l'IA** (*Seen by the AI*): the score of the aircraft from 10 minutes before the alert to 5 minutes after, the instant of the alert and the threshold, and the model that scored it. For an alert of the rule IA it says what stood out the most; for another rule it gives the score at that moment. **Voir le vol** (*View the flight*) opens its flight.
 
 ### Dashboard
 
