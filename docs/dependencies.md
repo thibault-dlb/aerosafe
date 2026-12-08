@@ -32,7 +32,7 @@ This table lists what has been chosen so far. Check each licence against the exa
 | Pydantic, pydantic-settings | Schemas and settings | see `src/api/uv.lock` | MIT |
 | httpx | HTTP client, API tests | see `src/api/uv.lock` | BSD-3-Clause |
 | Loguru | Logging | see `src/api/uv.lock` | MIT |
-| uv | Python package manager | `TBD` | Apache-2.0 or MIT |
+| uv | Python package manager | 0.13 locally; the API image starts from `ghcr.io/astral-sh/uv:python3.11-bookworm-slim` | Apache-2.0 or MIT |
 | DuckDB | Reads the Parquet files of the PRC Data Challenge 2024 during the historical import | see `src/api/uv.lock` | MIT |
 | NumPy | Applies the anomaly model to the trajectories | see `src/api/uv.lock` | BSD-3-Clause |
 | PyTorch | Trains the models of the AI module, in `scripts/ai/` only | 2.7.1, declared in each script | BSD-3-Clause |
@@ -46,7 +46,7 @@ This table lists what has been chosen so far. Check each licence against the exa
 | jsdom | DOM for frontend unit tests | see `src/front/pnpm-lock.yaml` | MIT |
 | pnpm | Frontend package manager | 12 | MIT |
 | Nginx | Gateway and static file server | 1.27 | BSD-2-Clause |
-| Docker | Containers | `TBD` | `TBD` |
+| Docker, Docker Compose | Containers | Docker 29 and Compose 5 on the development computer; any Docker with Compose v2 | Apache-2.0 (Docker Engine); Docker Desktop has its own terms, free for education and small companies |
 | Leaflet | Trajectory map, used directly without `react-leaflet` (D-01) | 1.9 | BSD-2-Clause |
 | @types/leaflet | Leaflet type definitions | 1.9 | MIT |
 | GSAP (with its ScrollTrigger plugin) | Scroll-driven scene of the home page | 3.15 | GSAP Standard "no charge" licence (free, also for commercial use, see https://gsap.com/standard-license) |

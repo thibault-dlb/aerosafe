@@ -2,7 +2,7 @@
 
 Source: project sheet §8 (authentication, web interface, FastAPI API, PostgreSQL database, rules engine, optional AI module) and step 2 (UML, architecture, database design, module organisation); specifications §VI.1.10 and §VII.1; and [technology choices](technology-choices.md).
 
-The UML diagrams, including the component diagram of the flows between components, are in [uml](uml/component-diagram.md). A more detailed architecture document is still `TBD`.
+This page is the architecture document: components, repository layout, flows and design constraints. The UML diagrams, including the component diagram of the flows between components, are in [uml](uml/component-diagram.md); the deployment and the monitoring are in [installation](installation.md#deploying-on-a-server).
 
 ## Components
 

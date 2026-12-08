@@ -1,6 +1,6 @@
 # Installation and configuration
 
-The application runs from the container stack (PostGIS, API, front and Nginx gateway). The deployment environment and the troubleshooting section are still `TBD`.
+The application runs from the container stack (PostGIS, API, front and Nginx gateway), in development as in deployment.
 
 ## Requirements for the procedure
 
@@ -71,8 +71,50 @@ Secrets such as database credentials, API keys and environment variables are nev
 
 ## Environments
 
-The project covers development and deployment environments (step 8 of the [roadmap](../ROADMAP.md)). Their details are `TBD`.
+The project covers development and deployment environments (step 8 of the [roadmap](../ROADMAP.md)).
+
+| Environment | What runs | Settings |
+| --- | --- | --- |
+| Development | The container stack, or the API and the front outside containers (see above). `UVICORN_EXTRA_ARGS=--reload` reloads the API on every change | `.env` copied from `.env.example`; collections off by default |
+| Continuous integration | The same stack, started from `.env.example` on a new GitHub runner at every push (job `stack`, see [testing](testing.md#continuous-integration)) | `.env.example` |
+| Deployment | The same stack on one server, with the commands below | `.env` with its own secrets, the collections wanted on |
+
+### Deploying on a server
+
+The deployment uses the same `docker-compose.yaml` as the development: no other image, no other file.
+
+1. On a server with Docker and Docker Compose, clone the repository and check out `main`.
+2. Copy `.env.example` to `.env` and set new values for every password and for `AUTH_JWT_SECRET`. Turn on the collections wanted (`COLLECTION_ADSBFI_ENABLED`, `COLLECTION_OPENSKY_ENABLED`, only on one instance per OpenSky account). Set `VITE_API_URL` to the public address of the API.
+3. Start the stack in the background: `docker compose up -d --build`. The API applies the migrations itself at each start (`alembic upgrade head`), then listens behind the gateway.
+4. Sign in as the administrator and choose its new password at once (see [Installation](#installation)).
+5. The gateway listens on port 8888 in HTTP. To open the application outside the server, put a reverse proxy with an HTTPS certificate in front of it; the gateway sends the client address to the API in `X-Forwarded-For`.
+
+To update: `git pull`, then `docker compose up -d --build`. The data stay in the volume of PostgreSQL. The containers restart by themselves after a failure or a reboot of the server (`restart: unless-stopped`). To stop the application without losing anything, `docker compose stop`.
+
+Back up the database with `pg_dump`, which reaches PostgreSQL on `127.0.0.1:5432`, for example once a day; the adsb.fi observations are kept a week only (`ADSBFI_RETENTION_DAYS`).
+
+### Monitoring
+
+| What | How |
+| --- | --- |
+| The containers | `docker compose ps`: each service has a health check and shows `healthy`. PostgreSQL answers `pg_isready`, the API `GET /health`, the gateway `GET /health` |
+| The application from outside | `GET http://<server>:8888/health` answers `OK` (the gateway), without authentication: a monitoring service can call it every minute. The API answers its own `GET /health` inside the network of the stack, which its health check reads |
+| The collection | The dashboard shows each collection, its last run, its number of aircraft and its errors (see the [user guide](user-guide.md)) |
+| The logs | `docker compose logs -f api` (collection cycles, rules, AI module, refused requests), `docker compose logs gateway` (requests) |
+| The disk | adsb.fi writes about 3.8 GB of observations a day, kept a week: watch the free space of the volume of PostgreSQL |
 
 ## Troubleshooting
 
-`TBD`.
+| Symptom | Cause and fix |
+| --- | --- |
+| The API stops at once and its log names `AUTH_JWT_SECRET` | The example secret is still in `.env`: generate one (see [Installation](#installation)) |
+| The API stops at once and its log names the OpenSky credits or the adsb.fi settings | The profile uses more than the 4 000 daily credits of an account, or an adsb.fi setting is out of bounds: see [Configuration](#configuration) |
+| `docker compose up` says that port 8888 or 5432 is in use | Another program, often a PostgreSQL installed on the machine, uses it: stop it |
+| The page opens but every request fails | `VITE_API_URL` does not give the address of the API as the browser sees it; change it and recreate the front (`docker compose up -d front`) |
+| Every request answers 403 `Password change required` | The account still has its provisional password: choose a new one from the page that opens |
+| The map stays empty | No collection is on for the source shown: turn one on in `.env`, or choose the replay (see the [user guide](user-guide.md)) |
+| The OpenSky collection stops for hours | The credits of the day ran out and OpenSky answers 429: the collection waits for the delay given; use an account (`OPENSKY_CLIENT_ID`) or the adsb.fi collection |
+| No anomaly score and no alert of the rule `IA` | The scores need 5 minutes of reports every 30 s or less: OpenSky with the profile `FRANCE` is never scored. See the [AI module](ai-module.md) |
+| The containers stop when the computer runs out of memory | On Windows, Docker runs in WSL: give it more memory in `.wslconfig`, or turn off the adsb.fi collection |
+
+The known defects and their workarounds are listed in [known issues](known-issues.md).

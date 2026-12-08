@@ -51,7 +51,7 @@ AeroSafe is the capstone project ("projet fil rouge") of the Software Engineerin
 | Replay of historical traffic (PRC Data Challenge 2024) | ✅ Built |
 | Web interface in French and English | ✅ Built |
 | Continuous integration (lint, tests, Docker stack, end-to-end, CodeQL) | ✅ In place |
-| Deployment and monitoring | ⏳ Not started |
+| Deployment and monitoring | ✅ Procedure for one server with Docker Compose, health checks, see [installation](docs/installation.md#deploying-on-a-server); no public server |
 | AI module (optional bonus): anomaly score, measurement errors, comparison with the rules | ✅ Built, see [AI module](docs/ai-module.md) |
 
 The steps and next actions are in the [roadmap](ROADMAP.md). Anything marked `TBD` in the documentation has not been decided or produced yet.
