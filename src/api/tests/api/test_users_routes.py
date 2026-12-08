@@ -507,7 +507,9 @@ class TestPassword:
         )
 
         assert changed.status_code == 200
-        assert (await client.get("/api/v1/users/me", headers=headers)).json()[
+        # The change ends the sessions of the account: the new session carries on.
+        fresh = {"Authorization": f"Bearer {changed.json()['access_token']}"}
+        assert (await client.get("/api/v1/users/me", headers=fresh)).json()[
             "must_change_password"
         ] is False
 
