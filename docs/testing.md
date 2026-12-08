@@ -57,7 +57,7 @@ The branch protection of `develop` and `main` requires the `backend`, `frontend`
 
 ## Test data
 
-A reproducible set of observations, independent of the external source's availability, is used to replay the detection scenarios. Its content is `TBD`. [Historical data](historical-data.md) explores real trajectories that could feed it.
+The tests never call OpenSky or adsb.fi. Each unit or integration test builds the observations it needs in code: an aircraft, a flight and a few reports at chosen times, altitudes, speeds and headings, so a scenario gives the same result on every run. The integration tests write them in a transaction rolled back at the end. The replay mode reads the trajectories of 2022 imported from the PRC Data Challenge 2024, the same on every run, see [historical data](historical-data.md).
 
 ## Business rule coverage
 
@@ -65,11 +65,13 @@ Each rule needs at least one triggering case and one non-triggering case.
 
 | Rule | Triggering case | Non-triggering case |
 | --- | --- | --- |
-| R1 | `TBD` | `TBD` |
-| R2 | `TBD` | `TBD` |
-| R3 | `TBD` | `TBD` |
-| R4 | `TBD` | `TBD` |
-| R5 | `TBD` | `TBD` |
+| R1 | A long silence (`TestLastContactRule` in `test_rules_delay.py`); in the database, an aircraft silent until it is heard again (`test_a_silent_aircraft_raises_r1_until_it_is_heard_again`) | A recent contact, a value equal to the threshold, an aircraft on the ground, an aircraft last placed near the edge of the area (`TestNearTheEdge`, `test_r1_says_nothing_about_an_aircraft_that_left_by_the_edge`) |
+| R2 | An old position with a recent contact (`TestStalePositionRule`); in the database, the latest position read behind newer contacts (`test_r2_reads_the_latest_position_behind_newer_contacts`) | A recent position, an aircraft that never had a position, an aircraft near the edge |
+| R3 | A steep climb, and a steep descent that keeps its minus sign (`TestAltitudeRateRule` in `test_rules_rates.py`); in the database, one alert per episode (`test_a_steep_climb_raises_r3_once_per_episode`) | A normal climb, a gentle descent, a gap outside the window of 10 to 300 s, an aircraft on the ground, a missing altitude, two reports of different flights |
+| R4 | An abrupt deceleration (`TestSpeedRateRule`) | A gentle change of speed, a missing speed |
+| R5 | A sharp turn (`TestHeadingRateRule`) | A turn across north, which is short, a slow aircraft, a missing heading or speed |
+
+The unit tests are in `src/api/tests/unit/test_rules_delay.py` (R1, R2) and `src/api/tests/unit/test_rules_rates.py` (R3 to R5); the tests in the database are in `src/api/tests/integration/test_rules_engine.py`. The life of an alert (one per episode, end of the episode, a threshold changed by the Supervisor) is covered by `src/api/tests/unit/test_rules_engine.py` and the same integration file. The rule `IA` is covered by `src/api/tests/integration/test_anomaly_module.py`.
 
 ## Functional acceptance record
 
@@ -77,11 +79,11 @@ Each case is recorded with its expected and actual result. See [requirements](re
 
 | Use case | Expected result | Actual result |
 | --- | --- | --- |
-| UC-01: Search for and view an aircraft | The aircraft record is displayed | `TBD` |
-| UC-02: View a flight trajectory | The trajectory and statistics are displayed | `TBD` |
-| UC-03: Detect an unusual situation and generate an alert | The alert is persisted and available to the Supervisor | `TBD` |
-| UC-04: Supervise and process alerts | The state of the alert is updated | `TBD` |
-| UC-05: Configure a business rule | The change applies at the next evaluation | `TBD` |
+| UC-01: Search for and view an aircraft | The aircraft record is displayed | `e2e/aircraft.spec.ts` (with the API mocked); the API is covered by `tests/api/test_aircraft_routes.py` |
+| UC-02: View a flight trajectory | The trajectory and statistics are displayed | `e2e/aircraft.spec.ts` opens the flight from the record; the API is covered by `tests/api/test_flights_routes.py` |
+| UC-03: Detect an unusual situation and generate an alert | The alert is persisted and available to the Supervisor | `tests/integration/test_rules_engine.py` (alerts written in the database by the engine); `e2e/dashboard.spec.ts` shows them on the map |
+| UC-04: Supervise and process alerts | The state of the alert is updated | `e2e/alerts.spec.ts` (with the API mocked); the API is covered by `tests/api/test_alerts_routes.py` and `tests/integration/test_alerts_service.py` |
+| UC-05: Configure a business rule | The change applies at the next evaluation | `e2e/rules.spec.ts` (with the API mocked); `test_a_raised_threshold_applies_at_the_next_evaluation` in `tests/integration/test_rules_engine.py`; the API is covered by `tests/api/test_rules_routes.py` |
 | UC-06: Authenticate and manage accounts | The user logs in; the Supervisor creates, modifies or deactivates accounts and assigns roles | `e2e/accounts.spec.ts` (with the API mocked); the API is covered by `tests/api/test_users_routes.py` |
 | UC-07: Compare the rules and the AI (bonus) | Over a period, the alerts of the rules and the scores of the model are shown side by side, with the opinion of the module on the data; the details of an alert show the score around it | `e2e/anomalies.spec.ts` and `e2e/alerts.spec.ts` (with the API mocked); the API is covered by `tests/api/test_anomaly_routes.py`, `tests/api/test_alerts_routes.py` and `tests/integration/test_anomaly_module.py` |
 
@@ -91,13 +93,13 @@ The project is accepted when all of these are met.
 
 | Ref. | Criterion | Status |
 | --- | --- | --- |
-| CA-01 | All priority E functional requirements (BF-01 to BF-12) are implemented and can be demonstrated | Not met |
-| CA-02 | Authentication and role-based feature restriction are effective and verified | Not met |
-| CA-03 | OpenSky Network data is actually collected and persisted in PostgreSQL | Not met |
-| CA-04 | A trajectory is reconstructed and displayed correctly on a map from stored observations | Not met |
-| CA-05 | The five rules R1 to R5 are implemented and generate alerts in the format defined in §VI.1.6 | Not met |
-| CA-06 | The dashboard shows tracked aircraft and alerts, with filtering and detail views | Not met |
-| CA-07 | The application starts fully through the documented container procedure, on a clean environment | Not met |
-| CA-08 | The CI pipeline runs without error and triggers the automated tests | Not met |
-| CA-09 | The technical and functional documentation is complete and up to date for the delivered version | Not met |
-| CA-10 | The demonstration runs with no blocking issue within the allotted time | Not met |
+| CA-01 | All priority E functional requirements (BF-01 to BF-12) are implemented and can be demonstrated | Met: see the [status](../README.md) and the acceptance record above |
+| CA-02 | Authentication and role-based feature restriction are effective and verified | Met: `e2e/auth.spec.ts`, `tests/api/test_security.py` and the role checks of every route |
+| CA-03 | OpenSky Network data is actually collected and persisted in PostgreSQL | Met: OpenSky and adsb.fi collections, `tests/integration/test_collection_store.py` |
+| CA-04 | A trajectory is reconstructed and displayed correctly on a map from stored observations | Met: flight page and map of the dashboard |
+| CA-05 | The five rules R1 to R5 are implemented and generate alerts in the format defined in §VI.1.6 | Met: see [business rule coverage](#business-rule-coverage) |
+| CA-06 | The dashboard shows tracked aircraft and alerts, with filtering and detail views | Met: `e2e/dashboard.spec.ts` and `e2e/alerts.spec.ts` |
+| CA-07 | The application starts fully through the documented container procedure, on a clean environment | Met: the `stack` job of the CI starts it on a new runner at every push |
+| CA-08 | The CI pipeline runs without error and triggers the automated tests | Met: see [continuous integration](#continuous-integration) |
+| CA-09 | The technical and functional documentation is complete and up to date for the delivered version | Met: the documentation is kept with the code and reviewed in each pull request |
+| CA-10 | The demonstration runs with no blocking issue within the allotted time | Checked at the defence |

@@ -348,4 +348,15 @@ The API refuses to start when the OpenSky profile would use more than the 4 000 
 
 ## Errors
 
-Errors use the default FastAPI body: `{"detail": "message"}`. The other error conventions are `TBD`.
+Errors use the default FastAPI body: `{"detail": "message"}`, with an English message meant for the logs; the interface shows its own text for each status. A body that does not match its schema answers 422, with the list of the faulty fields in `detail`.
+
+| Status | When |
+| --- | --- |
+| 400 | A request that is valid in form but refused, such as a wrong current password when changing it |
+| 401 | No access token, an expired or revoked one, or wrong credentials at log in |
+| 403 | The role does not allow the route, or the account must first change its provisional password (`Password change required`) |
+| 404 | The resource does not exist, or is not visible with the source chosen |
+| 409 | The request conflicts with the current state: an e-mail already registered, an alert already processed, a collection already running or disabled, no replay started, the last active Supervisor |
+| 422 | A parameter or a body that does not match its schema |
+| 429 | Too many failed log ins (see [Authentication](#authentication)); for the live aircraft lookup, the source refuses for a while and `Retry-After` gives the delay |
+| 503 | The live aircraft lookup cannot reach its source now |
