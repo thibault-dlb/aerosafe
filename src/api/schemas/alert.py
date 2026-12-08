@@ -30,6 +30,16 @@ class AlertOut(BaseModel):
     processed_at: datetime | None = Field(
         default=None, description="Time the alert was marked as processed; empty if not"
     )
+    verdict: str | None = Field(
+        default=None,
+        description=(
+            "What the AI module thinks of the data behind the alert: ERROR (probable measurement "
+            "error), REAL (the aircraft did it) or UNSURE; empty when it was not judged"
+        ),
+    )
+    error_probability: float | None = Field(
+        default=None, description="Probability, from 0 to 1, of a measurement error"
+    )
 
 
 class AlertPage(BaseModel):

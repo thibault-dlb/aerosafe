@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from routes.health import router as health_router
 from routes.v1.aircraft import router as aircraft_router
 from routes.v1.alerts import router as alerts_router
+from routes.v1.anomalies import router as anomalies_router
 from routes.v1.auth import router as auth_router
 from routes.v1.collection import router as collection_router
 from routes.v1.dashboard import router as dashboard_router
@@ -20,6 +21,7 @@ api_router.include_router(aircraft_router)
 api_router.include_router(flights_router)
 api_router.include_router(rules_router)
 api_router.include_router(alerts_router)
+api_router.include_router(anomalies_router)
 api_router.include_router(dashboard_router)
 api_router.include_router(collection_router)
 api_router.include_router(replay_router)

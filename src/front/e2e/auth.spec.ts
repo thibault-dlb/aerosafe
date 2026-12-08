@@ -69,6 +69,7 @@ test("an e-mail that already has an account cannot sign up again", async ({ page
   await page.getByRole("button", { name: "Créer mon compte" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/signup");
   await page.getByLabel("Adresse e-mail", { exact: true }).fill(email);

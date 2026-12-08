@@ -52,7 +52,7 @@ AeroSafe is the capstone project ("projet fil rouge") of the Software Engineerin
 | Web interface in French and English | ✅ Built |
 | Continuous integration (lint, tests, Docker stack, end-to-end, CodeQL) | ✅ In place |
 | Deployment and monitoring | ⏳ Not started |
-| AI module (optional bonus) | ⏳ Not started |
+| AI module (optional bonus): anomaly score, measurement errors, comparison with the rules | ✅ Built, see [AI module](docs/ai-module.md) |
 
 The steps and next actions are in the [roadmap](ROADMAP.md). Anything marked `TBD` in the documentation has not been decided or produced yet.
 
@@ -258,7 +258,7 @@ Both unit suites fail below 80% coverage. The CI runs all of them on every push.
 | Tests | pytest, Vitest, Testing Library, Playwright, with an 80% coverage threshold |
 | CI | GitHub Actions and CodeQL |
 | Containers | Docker Compose |
-| AI module (bonus) | `TBD` |
+| AI module (bonus) | PyTorch to train, NumPy to run |
 
 The reasons behind each choice are in [technology choices](docs/technology-choices.md), and the licences in [dependencies](docs/dependencies.md).
 

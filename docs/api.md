@@ -227,6 +227,7 @@ Query parameters of `GET /alerts`. Every criterion is optional and they are comb
 | `status` | `active` (the situation still lasts), `unprocessed` or `processed` |
 | `criticality` | `LOW`, `MEDIUM` or `HIGH` |
 | `icao24` | Start of the address, 1 to 6 hexadecimal characters, case ignored |
+| `doubtful` | `true`: only the alerts the AI module judged a probable measurement error (verdict `ERROR`); `false`: all the others, those without a verdict included |
 | `start`, `end` | Trigger time, inclusive bounds (ISO 8601 with a time zone, such as `Z`; 422 without one) |
 | `sort` | `triggered_at` (default), `criticality` or `rule`. Ties are sorted by trigger time, the latest first |
 | `order` | `desc` (default) or `asc` |
@@ -259,6 +260,21 @@ An alert:
 - `processed_at` is `null` until a Supervisor marks the alert as processed. The Supervisor is stored but not returned.
 
 `GET /alerts/statistics?start=&end=` returns `{"start", "end", "total", "per_rule": {"R1": 4, "R3": 1}}`. Both bounds are optional and need a time zone: `end` defaults to now and `start` to 24 hours before `end`. Rules without alerts in the period are absent from `per_rule`. The dashboard reads the same counts through `AlertService.statistics()`.
+
+### Anomalies (`/api/v1/anomalies`)
+
+The [AI module](ai-module.md), for a Supervisor only (UC-07). `scores`, `alerts/{alert_id}` and `comparison` follow `source`; in a replay they show nothing after the simulated instant.
+
+| Method and path | Parameters | Answer |
+| --- | --- | --- |
+| `GET /model` | | Whether a model is loaded; version, method, training data and measured results of the airliners' model (`model`) and of the slow aircraft's one (`slow_model`); the results of the error classifier, the threshold of the rule `IA` and whether it is active |
+| `GET /scores` | `flight` (ULID) | The scores of the flight over time, each with its factor, and the threshold. `404` for an unknown flight |
+| `GET /alerts/{alert_id}` | | What the module saw around an alert of any rule: the flight of the aircraft at that moment (`flight_id`), its scores from 10 minutes before to 5 minutes after (`items`), the score nearest the alert within 2 minutes (`score`) and the model that gave it (`model`: `AIRLINER`, `SLOW`, or empty for a model no longer loaded). `404` for an unknown alert |
+| `GET /comparison` | `start`, `end`, `hours` | Over the period (24 hours by default, 31 days at most): alerts per rule and per verdict, how many alerts of `IA` and of R3 to R5 are about the same situation (same aircraft within 2 minutes), the distribution of the scores and the 20 most unusual flights (`top`) |
+
+Each of the most unusual flights carries the registration and type of its aircraft and `verdict`: the verdict of the alert of `IA` whose episode covers that moment (2 minutes of margin), empty without one. `top_consistent` gives the same list among the moments whose verdict is `REAL`, sought among the 200 highest.
+
+An alert also carries `verdict` (`ERROR`, `REAL`, `UNSURE` or empty) and `error_probability` (0 to 1), wherever it is returned.
 
 ### Replay (`/api/v1/replay`)
 

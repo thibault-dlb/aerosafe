@@ -96,7 +96,19 @@ describe("MapService", () => {
 
     expect(setView).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ animate: false }));
     expect(fitBounds).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ animate: false }));
-    expect(service.counts).toEqual({ aircraft: 1, segments: 1 });
+    expect(service.counts).toEqual({ aircraft: 1, segments: 1, marks: 0 });
+    vi.restoreAllMocks();
+  });
+
+  it("marks places of the trajectory without moving the view", () => {
+    mounted();
+    const fitBounds = vi.spyOn(L.Map.prototype, "fitBounds");
+
+    service.showMarks([{ ...PARIS, label: "14:16 · note 100 · Cap" }, LYON]);
+    service.showMarks([PARIS]);
+
+    expect(service.counts.marks).toBe(1);
+    expect(fitBounds).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
 
@@ -106,7 +118,7 @@ describe("MapService", () => {
     service.showAircraft([]);
     service.showSegments([]);
 
-    expect(service.counts).toEqual({ aircraft: 0, segments: 0 });
+    expect(service.counts).toEqual({ aircraft: 0, segments: 0, marks: 0 });
   });
 
   it("shades the markers by altitude", () => {

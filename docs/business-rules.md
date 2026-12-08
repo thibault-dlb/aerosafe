@@ -110,4 +110,12 @@ Edge cases:
 
 ## AI comparison (bonus)
 
-An optional module may detect anomalies and generate alerts through machine learning, to compare the deterministic approach (R1 to R5) with a learned one. The model uses historical data to identify atypical behaviour and produce an anomaly score. It only starts once all priority E requirements are met (§VII.2, specifications only; the project sheet only calls the module optional or a bonus).
+The optional module detects anomalies through machine learning, to compare the deterministic approach (R1 to R5) with a learned one. See [AI module](ai-module.md).
+
+| Rule | Triggers when | Threshold | Default criticality |
+| --- | --- | --- | --- |
+| IA | The score of the last 5 minutes of an airborne flight reaches the threshold, on a model of the airliners or on one of the slow aircraft | 99.9 (score from 0 to 100) | Medium |
+
+`IA` follows the same life as the other rules: the Supervisor sets its threshold and criticality or turns it off, one alert per episode, and it is evaluated by the same engine. A flight is scored at most every 30 s and needs 5 minutes of reports without a gap of more than 60 s. Without a trained model, the rule raises nothing.
+
+Alerts of R3, R4, R5 and `IA` also get a **verdict on their data**: probable measurement error, consistent data, or undecided. It is an opinion shown to the Supervisor: it never removes or processes an alert. The alerts page hides those judged a probable measurement error only when the Supervisor asks; the alerts without a verdict stay.

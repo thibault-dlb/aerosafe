@@ -23,6 +23,7 @@ from core.models import (
     table_args,
 )
 from models.aircraft import Aircraft
+from models.anomaly import MeasurementVerdict
 from models.reference import Criticality
 from models.rule import Rule
 
@@ -40,6 +41,13 @@ class Alert(PublicIdMixin, TimestampMixin, Base):
             '"DT_FIN_EPISODE" IS NULL OR "DT_FIN_EPISODE" >= "DT_DECLENCHEMENT"',
             name="episode_ordered",
         ),
+        CheckConstraint(
+            '("ID_VERDICT_MESURE" IS NULL) = ("DT_VERDICT" IS NULL) '
+            'AND ("ID_VERDICT_MESURE" IS NULL) = ("NB_PROBABILITE_ERREUR" IS NULL)',
+            name="verdict_complete",
+        ),
+        CheckConstraint('"NB_PROBABILITE_ERREUR" BETWEEN 0 AND 1', name="error_probability"),
+        Index("idx_alerte_verdict_mesure", "ID_VERDICT_MESURE"),
         Index("idx_alerte_aeronef", "ID_AERONEF"),
         Index("idx_alerte_regle", "ID_REGLE"),
         Index("idx_alerte_criticite", "ID_CRITICITE"),
@@ -117,6 +125,26 @@ class Alert(PublicIdMixin, TimestampMixin, Base):
         comment="Superviseur qui a traité l'alerte ; NULL si non traitée.",
     )
 
+    verdict_id: Mapped[int | None] = mapped_column(
+        "ID_VERDICT_MESURE",
+        BigInteger,
+        ForeignKey("R_VERDICT_MESURE.ID", ondelete="RESTRICT"),
+        comment="Avis sur les données qui ont déclenché l'alerte ; NULL si aucun.",
+    )
+    error_probability: Mapped[Decimal | None] = mapped_column(
+        "NB_PROBABILITE_ERREUR",
+        Numeric(4, 3),
+        comment="Probabilité, de 0 à 1, que l'alerte vienne d'une erreur de mesure.",
+    )
+    judged_at: Mapped[datetime | None] = mapped_column(
+        "DT_VERDICT",
+        DateTime(timezone=True),
+        comment=(
+            "Instant du dernier calcul du verdict ; recalculé une fois les relevés suivants reçus."
+        ),
+    )
+
     aircraft: Mapped[Aircraft] = relationship(lazy="raise")
     rule: Mapped[Rule] = relationship(lazy="raise")
     criticality: Mapped[Criticality | None] = relationship(lazy="raise")
+    verdict: Mapped[MeasurementVerdict | None] = relationship(lazy="raise")

@@ -275,6 +275,7 @@
 .rule3 { fill: var(--rule-3); }
 .rule4 { fill: var(--rule-4); }
 .rule5 { fill: var(--rule-5); }
+.ruleIA { fill: var(--rule-ia); }
 .ruleOther { fill: var(--color-text-muted); }
 
 .legend {
@@ -304,6 +305,7 @@
 .swatch.rule3 { background: var(--rule-3); }
 .swatch.rule4 { background: var(--rule-4); }
 .swatch.rule5 { background: var(--rule-5); }
+.swatch.ruleIA { background: var(--rule-ia); }
 .swatch.ruleOther { background: var(--color-text-muted); }
 
 .data {

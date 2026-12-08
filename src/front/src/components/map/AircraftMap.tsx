@@ -9,6 +9,8 @@ export interface AircraftMapProps {
   aircraft: MapPosition[];
   /** Optional trajectory, one array per continuous segment. */
   trajectory?: MapPosition[][];
+  /** Optional places to mark on the trajectory, such as where the anomaly score is high. */
+  marks?: MapPosition[];
   /** Optional search area to draw. */
   area?: MapArea | null;
   /** While true, dragging on the map draws a search area instead of panning it. */
@@ -22,11 +24,13 @@ export interface AircraftMapProps {
 }
 
 const EMPTY: MapPosition[][] = [];
+const NO_MARKS: MapPosition[] = [];
 
 /** Contract used by the dashboard: a Leaflet map of aircraft and, optionally, a trajectory. */
 export default function AircraftMap({
   aircraft,
   trajectory = EMPTY,
+  marks = NO_MARKS,
   area = null,
   selectingArea = false,
   onAreaDrawn,
@@ -56,6 +60,10 @@ export default function AircraftMap({
   useEffect(() => {
     service.current?.showSegments(trajectory);
   }, [trajectory]);
+
+  useEffect(() => {
+    service.current?.showMarks(marks);
+  }, [marks]);
 
   useEffect(() => {
     service.current?.showArea(area);

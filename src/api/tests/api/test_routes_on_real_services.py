@@ -145,6 +145,7 @@ def alert_row(processed: bool = False, observed_value: float | None = 12.5) -> F
         rule_description="Position too old",
         unit="s",
         criticality="HIGH",
+        verdict=None,
     )
 
 

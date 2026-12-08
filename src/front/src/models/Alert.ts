@@ -1,6 +1,9 @@
 /** Criticality levels of `R_CRITICITE`. */
 export type Criticality = "LOW" | "MEDIUM" | "HIGH";
 
+/** What the AI module thinks of the data behind an alert: the codes of `R_VERDICT_MESURE`. */
+export type Verdict = "ERROR" | "REAL" | "UNSURE";
+
 /** JSON of an alert, as returned by `GET /v1/alerts` and `GET /v1/alerts/{id}`. */
 export interface AlertJson {
   id: string;
@@ -17,6 +20,8 @@ export interface AlertJson {
   message: string;
   criticality: Criticality | null;
   processed_at: string | null;
+  verdict?: Verdict | null;
+  error_probability?: number | null;
 }
 
 /** JSON of one page of alerts. */
@@ -69,6 +74,8 @@ export class Alert {
     readonly criticality: Criticality | null = null,
     readonly episodeEndedAt: Date | null = null,
     readonly processedAt: Date | null = null,
+    readonly verdict: Verdict | null = null,
+    readonly errorProbability: number | null = null,
   ) {}
 
   static fromJson(json: AlertJson): Alert {
@@ -87,6 +94,8 @@ export class Alert {
       json.criticality,
       json.episode_ended_at ? new Date(json.episode_ended_at) : null,
       json.processed_at ? new Date(json.processed_at) : null,
+      json.verdict ?? null,
+      json.error_probability ?? null,
     );
   }
 

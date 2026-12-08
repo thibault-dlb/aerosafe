@@ -51,6 +51,7 @@ def alert_row(processed_at: datetime | None = None) -> FakeRow:
         rule_description="Délai trop long depuis le dernier contact",
         unit="s",
         criticality="MEDIUM",
+        verdict=None,
     )
 
 
@@ -86,6 +87,22 @@ def test_filters_combine_every_criterion() -> None:
     assert '"ALERTE"."DT_DECLENCHEMENT" >=' in text
     assert '"ALERTE"."DT_DECLENCHEMENT" <=' in text
     assert '"ALERTE".deleted_at IS NULL' in text
+
+
+def test_filters_on_the_opinion_of_the_ai_module() -> None:
+    base = AlertService(AsyncMock()).base_query()
+
+    doubtful = sql(AlertService.filter(base, AlertFilters(doubtful=True)))
+    others = sql(AlertService.filter(base, AlertFilters(doubtful=False)))
+    every = sql(AlertService.filter(base, AlertFilters()))
+
+    error = '"R_VERDICT_MESURE"."CD_VERDICT_MESURE" = \'ERROR\''
+    assert '"ALERTE"."ID_VERDICT_MESURE" = (SELECT' in doubtful and error in doubtful
+    # An alert without a verdict is not doubtful.
+    assert (
+        '"ALERTE"."ID_VERDICT_MESURE" IS NULL OR "ALERTE"."ID_VERDICT_MESURE" != (SELECT' in others
+    )
+    assert error in others and error not in every
 
 
 @pytest.mark.parametrize(

@@ -17,6 +17,7 @@ export class AppNavigation {
     { to: "/aircraft", label: "nav.aircraft", icon: "aircraft", supervisor: false },
     { to: "/alerts", label: "nav.alerts", icon: "alert", supervisor: true },
     { to: "/rules", label: "nav.rules", icon: "rules", supervisor: true },
+    { to: "/anomalies", label: "nav.anomalies", icon: "anomaly", supervisor: true },
     { to: "/admin/accounts", label: "nav.accounts", icon: "accounts", supervisor: true },
   ];
 

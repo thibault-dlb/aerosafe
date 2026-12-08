@@ -15,6 +15,7 @@ describe("AppNavigation", () => {
     expect(AppNavigation.supervision(user("SUPERVISOR")).map((item) => item.to)).toEqual([
       "/alerts",
       "/rules",
+      "/anomalies",
       "/admin/accounts",
     ]);
     expect(AppNavigation.supervision(user("USER"))).toEqual([]);

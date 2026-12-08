@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/useToast";
 import type { TranslationKey } from "@/i18n/fr";
 import type { Alert, AlertPage, Criticality } from "@/models/Alert";
 import { AlertService, type AlertSort, type AlertStatus } from "@/services/AlertService";
+import type { AnomalyService } from "@/services/AnomalyService";
 import { ErrorMessages } from "@/services/ErrorMessages";
 import { RuleService } from "@/services/RuleService";
 
@@ -52,6 +53,8 @@ function moreFiltersOf(criteria: Criteria): MoreFilters {
 export interface AlertsProps {
   service?: AlertService;
   ruleService?: RuleService;
+  /** Reads what the AI module saw around the alert shown. */
+  anomalyService?: AnomalyService;
 }
 
 /**
@@ -60,7 +63,7 @@ export interface AlertsProps {
  * opens at once: its details show, and the list is narrowed to the alerts of its aircraft, all
  * situations included, so its row is there and highlighted.
  */
-export default function Alerts({ service, ruleService }: AlertsProps) {
+export default function Alerts({ service, ruleService, anomalyService }: AlertsProps) {
   const { t } = usePreferences();
   const toast = useToast();
   // Read once on arrival: the alert to bring forward, if the visitor came from the dashboard.
@@ -224,6 +227,14 @@ export default function Alerts({ service, ruleService }: AlertsProps) {
           </Chip>
         ))}
         <span className={styles.separator} aria-hidden="true" />
+        <Chip
+          pressed={applied.hideDoubtful}
+          onClick={() => apply({ hideDoubtful: !applied.hideDoubtful })}
+          title={t("alerts.hideDoubtfulHint")}
+        >
+          {t("alerts.hideDoubtful")}
+        </Chip>
+        <span className={styles.separator} aria-hidden="true" />
         <Chip pressed={showMore} onClick={() => setShowMore((open) => !open)} aria-expanded={showMore}>
           <Icon name="filter" size={14} />
           {t("alerts.moreFilters")}
@@ -319,6 +330,7 @@ export default function Alerts({ service, ruleService }: AlertsProps) {
                 onClose={() => setSelected(null)}
                 onProcess={onProcess}
                 processing={processingId === selected.id}
+                anomalies={anomalyService}
               />
             </div>
           )}

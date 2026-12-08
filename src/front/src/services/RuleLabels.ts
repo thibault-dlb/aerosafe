@@ -8,7 +8,7 @@ type Translate = (key: TranslationKey) => string;
  * description the API gives.
  */
 export class RuleLabels {
-  private static readonly KNOWN: readonly string[] = ["R1", "R2", "R3", "R4", "R5"];
+  private static readonly KNOWN: readonly string[] = ["R1", "R2", "R3", "R4", "R5", "IA"];
 
   static known(code: string): boolean {
     return RuleLabels.KNOWN.includes(code);

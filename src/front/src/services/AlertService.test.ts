@@ -55,6 +55,11 @@ describe("AlertService", () => {
     );
   });
 
+  it("asks for the alerts with or without a doubtful measurement", () => {
+    expect(AlertService.query({ doubtful: false })).toBe("?doubtful=false");
+    expect(AlertService.query({ doubtful: true })).toBe("?doubtful=true");
+  });
+
   it("maps a page of alerts", async () => {
     const { service, get } = serviceWith({ items: [ALERT], total: 7 });
 

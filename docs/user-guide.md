@@ -1,6 +1,6 @@
 # User guide
 
-The application is built. Searching for an aircraft, the aircraft record, the flight trajectory with its statistics, the alerts, the rules, the accounts, the account page, the way a Supervisor creates accounts, the dashboard (for every role) and the replay work and are described below. Only the optional AI comparison (UC-07) is not built. This page lists what each profile can do, according to the project sheet and the specifications.
+The application is built. Searching for an aircraft, the aircraft record, the flight trajectory with its statistics, the alerts, the rules, the accounts, the account page, the way a Supervisor creates accounts, the dashboard (for every role), the replay and the optional AI comparison (UC-07) work and are described below. This page lists what each profile can do, according to the project sheet and the specifications.
 
 > **Disclaimer:** AeroSafe is an educational project. It is not a certified air traffic surveillance or management system and must not be used operationally. This limitation is also shown in the application (§VII.3).
 
@@ -75,7 +75,7 @@ The Supervisor can also search for and view aircraft (UC-01). Only the dashboard
 | View the details of an alert and mark it as processed | UC-04 | See [Alerts](#alerts) |
 | View and adjust the thresholds of a rule | UC-05 | See [Rules](#rules) |
 | Create, modify or deactivate accounts and assign roles | UC-06 | See [Accounts](#accounts) |
-| Compare rule alerts with AI anomaly scores (bonus) | UC-07 | `TBD` |
+| Compare rule alerts with AI anomaly scores (bonus) | UC-07 | See [Anomalies](#anomalies) |
 
 ### Accounts
 
@@ -106,6 +106,26 @@ If an alert is not relevant, the details offer a link to adjust the threshold of
 2. Change the threshold, the criticality or the switch of a rule. The card gets a gold border and a **Enregistrer** button appears; select it to save. A negative or empty threshold is refused under its field. A notification confirms the save.
 
 The change applies at the next evaluation, within one collection period. Alerts already raised keep the threshold in force when they were triggered. Every change is recorded with its author in the audit log. Thresholds are always entered in metric units, whatever the units chosen for the display.
+
+### Anomalies
+
+The [AI module](ai-module.md) gives each flight a score from 0 to 100 on its last five minutes: the share of ordinary situations that are less unusual. The rule **IA** raises an alert above its threshold (99.9 by default), which you set on the rules page like any other.
+
+Open **Anomalies** in the side bar to compare the two approaches on the data you are looking at (live source or replay):
+
+1. Choose the period: 1 h, 24 h, 7 days or 31 days. **Actualiser** (*Refresh*) reads it again.
+2. The figures at the top count the alerts of the AI, those a movement rule (R3 to R5) also raised on the same aircraft within 2 minutes, those only one of the two raised, and the aircraft scored.
+3. **Vols les plus inhabituels** (*Most unusual flights*) lists the highest scores with the registration and type of the aircraft, what stands out, and **Avis sur les données** (*Opinion on the data*): whether the alert of the AI at that moment rests on consistent data, on a probable measurement error, or whether the module cannot tell. Many of the very highest scores come from a wrong value: **Données cohérentes seulement** (*Consistent data only*) keeps the situations most likely to be real.
+4. **Alertes par règle** (*Alerts per rule*) says how many alerts of each rule rest on consistent data, on a probable measurement error, or are undecided, with a bar per rule that shows their shares. The module gives no opinion on R1 and R2.
+5. **Le modèle** (*The model*) shows, for **Avions de ligne** (*Airliners*) and for **Avions lents** (*Slow aircraft*: light aircraft, helicopters, slow flight), which aircraft the model reads, its method in words, its training data, what it detects compared with the rules R3 to R5 at the same number of false alarms, and how reliable the opinion on the data is for these aircraft.
+
+On a flight page, a Supervisor finds the score under the altitude and speed profiles, on the same time axis. Pointing at one of the three charts shows the same instant on the others. The moments above the threshold are marked by a vertical line on the profiles and by a dot on the trajectory, whose label gives the time, the score and what stood out. The first score comes after five minutes of flight.
+
+On the alerts page:
+
+- An alert marked **Mesure douteuse** (*Doubtful data*) probably comes from a wrong value rather than from the aircraft. Its detail gives the probability. This is an opinion: the alert is still yours to examine and process.
+- **Masquer les mesures douteuses** (*Hide doubtful measurements*) leaves these alerts out of the list. Alerts without an opinion stay.
+- The detail of an alert, whatever its rule, has **Vu par l'IA** (*Seen by the AI*): the score of the aircraft from 10 minutes before the alert to 5 minutes after, the instant of the alert and the threshold, and the model that scored it. For an alert of the rule IA it says what stood out the most; for another rule it gives the score at that moment. **Voir le vol** (*View the flight*) opens its flight.
 
 ### Dashboard
 

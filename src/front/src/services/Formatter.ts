@@ -33,6 +33,8 @@ export class Formatter {
   /** A value of a rule given in the unit of the rule, rounded to one decimal. */
   static ruleValue(value: number | null, unit: string, system: UnitSystem = "metric"): string {
     if (value === null) return Formatter.MISSING;
+    // A score of anomaly keeps its decimals, where its threshold plays, and needs no unit.
+    if (unit === "score") return String(Number(value.toFixed(3)));
     const measure = Units.ruleValue(value, unit, system);
     return Formatter.rounded(measure.value, measure.unit);
   }

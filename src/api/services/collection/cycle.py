@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.data_mode import DataMode
 from core.logger import get_logger
+from services.anomaly.runtime import rules_engine
 from services.collection.collector import DataCollector, utc_now
 from services.collection.errors import SourceRateLimited, SourceUnavailable
 from services.collection.run_state import CollectionRunResult, CollectionStateStore, RunStatus
@@ -32,7 +33,7 @@ class CollectionCycle:
         collector: DataCollector,
         state_store: CollectionStateStore,
         session_factory: SessionFactory = database_session,
-        engine_factory: EngineFactory = RulesEngine,
+        engine_factory: EngineFactory = rules_engine,
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self._collector = collector

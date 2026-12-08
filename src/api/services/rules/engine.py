@@ -10,7 +10,13 @@ from core.data_mode import DataMode
 from core.logger import get_logger
 from core.repository import Repository
 from models import Aircraft, Alert, Rule
-from services.rules.base import AircraftSnapshot, BusinessRule, CoverageZone
+from services.rules.base import (
+    AircraftSnapshot,
+    AlertReviewing,
+    BusinessRule,
+    CoverageZone,
+    SnapshotAnnotator,
+)
 from services.rules.observations import SnapshotReader
 from services.rules.registry import RuleRegistry
 
@@ -43,8 +49,12 @@ class RulesEngine:
         registry: RuleRegistry | None = None,
         reader: SnapshotReader | None = None,
         edge_margin_km: float | None = None,
+        annotator: SnapshotAnnotator | None = None,
+        reviewer: AlertReviewing | None = None,
     ) -> None:
         self._session = session
+        self._annotator = annotator
+        self._reviewer = reviewer
         self._registry = registry or RuleRegistry()
         self._reader = reader or SnapshotReader(session)
         self._edge_margin_km = (
@@ -73,11 +83,13 @@ class RulesEngine:
         snapshots = await self._reader.read(now, mode) if rules else []
         if area is not None:
             snapshots = [self._flag_edge(snapshot, area) for snapshot in snapshots]
+        snapshots = await self._annotate(snapshots, mode)
         episodes = await self._open_episodes(mode)
         closed = self._end_finished_episodes(episodes, rules, snapshots, now)
         if not rules or not snapshots:
             if closed:
                 await self._session.flush()
+            await self._review(now, mode)
             reason = "no active rule" if not rules else "no aircraft to evaluate"
             logger.info(
                 "Rule evaluation at {}: {}, {} episode(s) ended", now.isoformat(), reason, closed
@@ -122,6 +134,7 @@ class RulesEngine:
                     logger.info("Rule {} back to normal for {}", model.code, snapshot.icao24)
 
         await self._session.flush()
+        await self._review(now, mode)
         report = EvaluationReport(
             aircraft=len(snapshots), rules=len(rules), created=created, closed=closed
         )
@@ -134,6 +147,29 @@ class RulesEngine:
             closed,
         )
         return report
+
+    async def _annotate(
+        self, snapshots: list[AircraftSnapshot], mode: DataMode
+    ) -> list[AircraftSnapshot]:
+        """The AI module is optional: its failure is logged and the rules go on without it. The
+        savepoint keeps a failed query from spoiling the transaction of the evaluation."""
+        if self._annotator is None or not snapshots:
+            return snapshots
+        try:
+            async with self._session.begin_nested():
+                return await self._annotator.annotate(snapshots, mode)
+        except Exception:
+            logger.exception("Anomaly scoring failed, the rules are evaluated without it")
+            return snapshots
+
+    async def _review(self, now: datetime, mode: DataMode) -> None:
+        if self._reviewer is None:
+            return
+        try:
+            async with self._session.begin_nested():
+                await self._reviewer.review(now, mode)
+        except Exception:
+            logger.exception("The review of the alerts failed")
 
     async def _active_rules(self, mode: DataMode) -> list[tuple[Rule, BusinessRule]]:
         """Active rules read from the database, so a threshold change applies at once (UC-05).

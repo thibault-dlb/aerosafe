@@ -1,0 +1,164 @@
+{
+  "version": "2026-12-08",
+  "clues": [
+    "altitude_largest_rate",
+    "altitude_reversal",
+    "altitude_persistence",
+    "altitude_follow_through",
+    "altitude_sharpness",
+    "altitude_large_steps",
+    "altitude_rejected",
+    "altitude_breaks",
+    "speed_largest_rate",
+    "speed_reversal",
+    "speed_persistence",
+    "speed_follow_through",
+    "speed_sharpness",
+    "speed_large_steps",
+    "speed_rejected",
+    "speed_breaks",
+    "heading_largest_rate",
+    "heading_reversal",
+    "heading_persistence",
+    "heading_follow_through",
+    "heading_sharpness",
+    "heading_large_steps",
+    "heading_rejected",
+    "heading_breaks",
+    "speed_gap",
+    "speed_gap_at_jump",
+    "heading_gap",
+    "heading_gap_at_jump",
+    "position_jump",
+    "positions_known",
+    "report_interval",
+    "seconds_after",
+    "altitude",
+    "speed",
+    "long_speed_gap",
+    "long_speed_gap_at_jump",
+    "long_heading_gap",
+    "long_heading_gap_at_jump",
+    "followed",
+    "frozen"
+  ],
+  "error_above": 0.8,
+  "real_below": 0.2,
+  "training_cases": 533337,
+  "metrics": {
+    "test_data": "errors and manoeuvres added to flights of August 2022",
+    "test_cases": 50001,
+    "physics_only_accuracy": 0.783,
+    "gradient_boosting_accuracy": 0.964,
+    "accuracy": 0.964,
+    "decided": 0.928,
+    "accuracy_when_decided": 0.992,
+    "real_called_error": 0.006,
+    "error_called_real": 0.01,
+    "slow_aircraft": {
+      "test_cases": 25000,
+      "accuracy": 0.935,
+      "decided": 0.886,
+      "accuracy_when_decided": 0.973,
+      "real_called_error": 0.016,
+      "error_called_real": 0.031
+    },
+    "by_kind": {
+      "acquisition": {
+        "right": 0.979,
+        "opposite": 0.003
+      },
+      "jump": {
+        "right": 0.884,
+        "opposite": 0.022
+      },
+      "manoeuvre": {
+        "right": 0.894,
+        "opposite": 0.009
+      },
+      "stuck": {
+        "right": 0.95,
+        "opposite": 0.006
+      }
+    },
+    "by_case": {
+      "1s_afterwards": {
+        "accuracy": 0.995,
+        "decided": 0.994,
+        "accuracy_when_decided": 0.997,
+        "real_called_error": 0.003,
+        "error_called_real": 0.003
+      },
+      "1s_while_it_happens": {
+        "accuracy": 0.991,
+        "decided": 0.985,
+        "accuracy_when_decided": 0.997,
+        "real_called_error": 0.001,
+        "error_called_real": 0.005
+      },
+      "5s_afterwards": {
+        "accuracy": 0.993,
+        "decided": 0.991,
+        "accuracy_when_decided": 0.996,
+        "real_called_error": 0.002,
+        "error_called_real": 0.005
+      },
+      "5s_while_it_happens": {
+        "accuracy": 0.975,
+        "decided": 0.958,
+        "accuracy_when_decided": 0.99,
+        "real_called_error": 0.005,
+        "error_called_real": 0.014
+      },
+      "30s_afterwards": {
+        "accuracy": 0.934,
+        "decided": 0.872,
+        "accuracy_when_decided": 0.978,
+        "real_called_error": 0.02,
+        "error_called_real": 0.019
+      },
+      "30s_while_it_happens": {
+        "accuracy": 0.757,
+        "decided": 0.439,
+        "accuracy_when_decided": 0.953,
+        "real_called_error": 0.014,
+        "error_called_real": 0.028
+      }
+    },
+    "real_triggers_every_second": {
+      "R3": {
+        "triggers": 1523,
+        "measurement_error": 0.889,
+        "real": 0.028
+      },
+      "R4": {
+        "triggers": 180,
+        "measurement_error": 0.522,
+        "real": 0.328
+      },
+      "R5": {
+        "triggers": 18,
+        "measurement_error": 1.0,
+        "real": 0.0
+      }
+    },
+    "real_triggers_every_5s": {
+      "R3": {
+        "triggers": 3363,
+        "measurement_error": 0.897,
+        "real": 0.012
+      },
+      "R4": {
+        "triggers": 559,
+        "measurement_error": 0.442,
+        "real": 0.376
+      },
+      "R5": {
+        "triggers": 79,
+        "measurement_error": 0.848,
+        "real": 0.013
+      }
+    }
+  },
+  "sha256": "c9aa09cae45ecf1cd605c89369a333d2165c508a59a26dff89163bce935c486a"
+}
