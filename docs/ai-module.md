@@ -89,16 +89,17 @@ A climb or a descent stands out much more than for an airliner. Changes of speed
 
 ### Measured on live traffic
 
-In the running stack, over five minutes of adsb.fi on 2026-12-07 (4,706 scores of 514 aircraft):
+In the running stack, over nine minutes of adsb.fi on 2026-12-08 with both models, Docker being limited to 4 GB:
 
 | Measure | Result |
 | --- | --- |
-| Scores of 99.9 or more | 0.13% (about 0.1% expected) |
-| Alerts raised | 4 for `IA`, 78 for R4, 35 for R5 |
-| Collection cycle with its evaluation, every 5 s | 1.65 s on average, 2.63 s at most (0.9 s on average without the module) |
+| Scores of 99.9 or more, airliners' model | 0.12% of 5,905 scores, 437 aircraft (about 0.1% expected) |
+| Scores of 99.9 or more, slow model | 0.17% of 1,812 scores, 182 aircraft (three scores) |
+| Alerts raised | 9 for `IA` (4 on consistent data, 4 undecided, 1 probable error), 159 for R4, 87 for R5 |
+| Collection cycle with its evaluation, every 5 s | 1.35 s on average, 1.80 s at the 95th percentile, 2.58 s at most |
 | Errors | None |
 
-Over 36 minutes that day, while builds and test suites also ran on the same computer, some cycles took up to 4.9 s and one 5.5 s. The cause of these peaks has not been isolated: on a busy machine, the margin under the 5 s period is thin.
+This is a short sample. A busy computer slows the cycle: on 2026-12-07, with the airliners' model alone, some cycles took up to 4.9 s and one 5.5 s while builds and test suites ran on the same machine (0.9 s on average without the module). The cause of these peaks has not been isolated, and the margin under the 5 s period is thin there.
 
 ## Measurement error or real situation
 
@@ -235,7 +236,7 @@ On the 965 alerts of `IA` of one day of live adsb.fi traffic, the undecided verd
 - The error classifier is measured on errors we added. On the real alerts of the history, nobody knows the truth.
 - The module sees movements only: lost contact (R1) and missing position (R2) stay the business of the rules.
 - The slow model learnt from less than two days of one season. Other weather, other seasons and rarer activities (aerobatics, parachute drops, aerial work) will look more unusual than they are.
-- An airliner or a turboprop facing a very strong wind can fall below 90 m/s over the ground and be read by the slow model.
+- The speed alone chooses the model. An aircraft that cruises around 90 m/s (some turboprops and helicopters) can be read by either one from a score to the next, and an airliner facing a very strong wind can be read by the slow one.
 - Small, slow deviations are mostly missed, by the model and by the rules.
 - With reports every 30 s (OpenSky), less is seen: at equal false alarms the model does no better than the rules on average (14.0% against 13.7%). With the OpenSky profile that collects every 120 s, flights are not scored.
 - Ground speed includes the wind, and the history has no flight on the ground: aircraft on the ground are not scored.
