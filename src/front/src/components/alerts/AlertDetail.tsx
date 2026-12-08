@@ -1,4 +1,7 @@
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+
+import ScoreChart from "@/components/anomalies/ScoreChart";
 
 import Button, { ButtonLink } from "@/components/ui/Button";
 import CriticalityMark from "@/components/ui/CriticalityMark";
@@ -7,9 +10,13 @@ import Pill from "@/components/ui/Pill";
 import RuleDiagram from "@/components/ui/RuleDiagram";
 import RuleIcon from "@/components/ui/RuleIcon";
 import { usePreferences } from "@/hooks/usePreferences";
+import type { TranslationKey } from "@/i18n/fr";
 import type { Alert } from "@/models/Alert";
+import type { AlertContext } from "@/models/Anomaly";
+import { AnomalyService } from "@/services/AnomalyService";
 import { Formatter } from "@/services/Formatter";
 import { RuleLabels } from "@/services/RuleLabels";
+import { ScoreScale } from "@/services/ScoreScale";
 
 import styles from "./AlertDetail.module.css";
 
@@ -20,23 +27,50 @@ export interface AlertDetailProps {
   onProcess: (alert: Alert) => void;
   /** True while the alert is being processed. */
   processing?: boolean;
+  /** Where to read what the AI module saw around the alert. */
+  anomalies?: AnomalyService;
 }
+
+/** The scores shown around an alert: from 10 minutes before it to 5 minutes after. */
+const BEFORE_MS = 10 * 60_000;
+const AFTER_MS = 5 * 60_000;
 
 /** Share of the gauge the larger of the two values takes: the rest is room for the threshold mark. */
 const GAUGE_HEADROOM = 1.2;
 
 /** The details of one alert: what was observed against the threshold, the rule, the aircraft and the message. */
-export default function AlertDetail({ alert, onClose, onProcess, processing = false }: AlertDetailProps) {
-  const { t, units } = usePreferences();
+export default function AlertDetail({ alert, onClose, onProcess, processing = false, anomalies }: AlertDetailProps) {
+  const { t, units, language } = usePreferences();
   const { observedValue, threshold, unit } = alert;
+  const service = useMemo(() => anomalies ?? new AnomalyService(), [anomalies]);
+  const [context, setContext] = useState<AlertContext | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setContext(null);
+    service.alertContext(alert.id).then(
+      (loaded) => {
+        if (active) setContext(loaded);
+      },
+      // Without the module, or for an alert of the browser's own data, the details do without.
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [service, alert.id]);
+
+  const ai = alert.ruleCode === "IA";
+  const factor = context?.score ? t(`factor.${context.score.factor}` as TranslationKey) : null;
+  const at = alert.triggeredAt.getTime();
   // A descent has a negative vertical rate: the gauge compares its size with the threshold.
   const size = observedValue === null ? null : Math.abs(observedValue);
+  const over = size !== null && threshold !== null && size > threshold;
+  // A score of 99.95 against 99.9 fills the gauge just as much as its threshold: the score of the
+  // AI is shown over time instead.
   const gauge =
-    size !== null && threshold !== null && Math.max(size, threshold) > 0
-      ? {
-          scale: Math.max(size, threshold) * GAUGE_HEADROOM,
-          over: size > threshold,
-        }
+    !ai && size !== null && threshold !== null && Math.max(size, threshold) > 0
+      ? { scale: Math.max(size, threshold) * GAUGE_HEADROOM, over }
       : null;
 
   return (
@@ -77,7 +111,7 @@ export default function AlertDetail({ alert, onClose, onProcess, processing = fa
 
         <div className={styles.versus}>
           <div className={styles.numbers}>
-            <strong className={gauge?.over ? styles.over : undefined}>
+            <strong className={over ? styles.over : undefined}>
               {Formatter.ruleValue(observedValue, unit, units)}
             </strong>
             <span className={styles.muted}>
@@ -91,6 +125,43 @@ export default function AlertDetail({ alert, onClose, onProcess, processing = fa
             </div>
           )}
         </div>
+
+        {context && context.points.length > 0 && (
+          <div className={styles.ai}>
+            <h3>{t("alerts.ai.title")}</h3>
+            <p>
+              {ai
+                ? factor && t("alerts.ai.factor", { factor })
+                : context.score
+                  ? t("alerts.ai.scoreThen", { score: ScoreScale.format(context.score.score, language), factor: factor ?? "" })
+                  : t("alerts.ai.noScoreThen")}
+            </p>
+            {context.model && <p className={styles.muted}>{t(`alerts.ai.model.${context.model}`)}</p>}
+            <ScoreChart
+              points={context.points}
+              threshold={context.threshold}
+              domain={[at - BEFORE_MS, at + AFTER_MS]}
+              mark={{ at: alert.triggeredAt, label: t("alerts.ai.alert") }}
+              compact
+            />
+          </div>
+        )}
+
+        {alert.verdict && (
+          <div className={alert.verdict === "ERROR" ? `${styles.verdict} ${styles.verdictDoubt}` : styles.verdict}>
+            <h3>{t("alerts.verdict.title")}</h3>
+            <p>
+              <strong>{t(`alerts.verdict.${alert.verdict}`)}</strong>
+              {" · "}
+              {t(`alerts.verdict.explain.${alert.verdict}`)}
+            </p>
+            {alert.errorProbability !== null && (
+              <p className={styles.muted}>
+                {t("alerts.verdict.probability", { percent: ScoreScale.percent(alert.errorProbability, language) })}
+              </p>
+            )}
+          </div>
+        )}
 
         <RuleDiagram code={alert.ruleCode} className={styles.diagram} />
 
@@ -112,7 +183,16 @@ export default function AlertDetail({ alert, onClose, onProcess, processing = fa
           </dd>
         </dl>
 
-        <p className={styles.message}>{alert.message}</p>
+        <p className={styles.message}>
+          {ai && observedValue !== null && threshold !== null
+            ? t(factor ? "alerts.ai.message" : "alerts.ai.messageShort", {
+                // Written as in the box above.
+                score: Formatter.ruleValue(observedValue, unit, units),
+                threshold: Formatter.ruleValue(threshold, unit, units),
+                factor: factor ?? "",
+              })
+            : alert.message}
+        </p>
 
         <div className={styles.actions}>
           {!alert.processed && (
@@ -120,6 +200,12 @@ export default function AlertDetail({ alert, onClose, onProcess, processing = fa
               <Icon name="check" size={16} />
               {t("alerts.detail.markProcessed")}
             </Button>
+          )}
+          {context?.flightId && (
+            <ButtonLink to={`/flights/${context.flightId}`} variant="secondary">
+              <Icon name="anomaly" size={16} />
+              {t("alerts.detail.viewFlight")}
+            </ButtonLink>
           )}
           <ButtonLink to={`/aircraft/${alert.aircraftId}`} variant="secondary">
             <Icon name="aircraft" size={16} />

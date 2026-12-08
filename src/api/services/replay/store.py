@@ -5,7 +5,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.data_mode import DataMode
-from models import Aircraft, Alert, Flight, ReplayParameter
+from models import Aircraft, Alert, AnomalyScore, Flight, ReplayParameter
 from services.collection.sessions import SessionFactory, database_session
 from services.replay.clock import ReplayBounds, ReplayState
 
@@ -49,9 +49,9 @@ class DatabaseReplayStore:
         """Start again at `state.simulated_at`: the alerts of the earlier run and the new clock
         are written in one transaction, so a failure never leaves one without the other.
 
-        The alerts dated at or after the restart come from an earlier run: they would be created
-        again as the clock goes by, so they are removed (logically). The episodes still open end
-        at the restart.
+        The alerts and anomaly scores dated at or after the restart come from an earlier run:
+        they would be created again as the clock goes by, so they are removed (logically). The
+        episodes still open end at the restart.
         """
         at = state.simulated_at
         if at is None:
@@ -80,9 +80,20 @@ class DatabaseReplayStore:
             .values(episode_ended_at=at)
             .execution_options(synchronize_session=False)
         )
+        rescored = (
+            update(AnomalyScore)
+            .where(
+                AnomalyScore.aircraft_id.in_(replayed),
+                AnomalyScore.scored_at >= at,
+                AnomalyScore.deleted_at.is_(None),
+            )
+            .values(deleted_at=func.now())
+            .execution_options(synchronize_session=False)
+        )
         async with self._session_factory() as session:
             await session.execute(removed)
             await session.execute(ended)
+            await session.execute(rescored)
             self._write(await self._parameter(session), state)
             await session.commit()
 

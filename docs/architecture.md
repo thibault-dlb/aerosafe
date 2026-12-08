@@ -2,7 +2,7 @@
 
 Source: project sheet §8 (authentication, web interface, FastAPI API, PostgreSQL database, rules engine, optional AI module) and step 2 (UML, architecture, database design, module organisation); specifications §VI.1.10 and §VII.1; and [technology choices](technology-choices.md).
 
-The UML diagrams, including the component diagram of the flows between components, are in [uml](uml/component-diagram.md). A more detailed architecture document is still `TBD`.
+This page is the architecture document: components, repository layout, flows and design constraints. The UML diagrams, including the component diagram of the flows between components, are in [uml](uml/component-diagram.md); the deployment and the monitoring are in [installation](installation.md#deploying-on-a-server).
 
 ## Components
 
@@ -17,7 +17,7 @@ The UML diagrams, including the component diagram of the flows between component
 | Live preview | Reads a live source on demand when its collection is off, stores nothing and shares one answer between all the callers | Python, FastAPI |
 | Traffic store of the browser | Keeps, for two hours, the reports of the sources that are not collected, so the aircraft pages and the altitude profile work without a history in the database | IndexedDB, with the memory of the page as a fallback |
 | Business rules engine | Evaluates rules R1 to R5 and generates alerts | Python |
-| AI module (optional) | Anomaly detection and anomaly score | Python machine learning library, `TBD` |
+| [AI module](ai-module.md) (optional) | Scores how unusual each flight is, says whether the data behind an alert look like a measurement error, and compares with the rules; runs inside the evaluation of the rules | NumPy in the API; PyTorch and scikit-learn to train, outside it |
 
 ## Repository layout
 

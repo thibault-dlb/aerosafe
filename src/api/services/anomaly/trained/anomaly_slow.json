@@ -1,0 +1,177 @@
+{
+  "version": "2026-12-08-slow-10x30",
+  "algorithm": "mean of probabilistic forecaster 3 + probabilistic forecaster 6 + probabilistic autoencoder 4 + robust z-score, slow aircraft",
+  "data_from": "2026-12-07T00:00:00+00:00",
+  "data_to": "2026-12-08T23:59:59+00:00",
+  "windows": 123164,
+  "spec": {
+    "step_seconds": 10,
+    "steps": 30,
+    "max_gap_seconds": 60,
+    "min_turn_speed": 20.0
+  },
+  "clip": 12.0,
+  "combine": "mean",
+  "members": [
+    {
+      "name": "member0",
+      "kind": "probabilistic",
+      "top": 0,
+      "scale": 5.507360935211182
+    },
+    {
+      "name": "member1",
+      "kind": "probabilistic",
+      "top": 0,
+      "scale": 4.934997081756592
+    },
+    {
+      "name": "member2",
+      "kind": "probabilistic",
+      "top": 0,
+      "scale": 1.9432767629623413
+    },
+    {
+      "name": "member3",
+      "kind": "extremes",
+      "scale": 2.5253078937530518
+    }
+  ],
+  "metrics": {
+    "test_data": "slow aircraft of the collected traffic never used for the training",
+    "test_flights": 761,
+    "test_hours": 91.0,
+    "confirmed_share": 0.693,
+    "windows_above": 0.0007,
+    "windows_above_with_the_airliner_model": 0.206,
+    "false_alarms_per_hour": {
+      "model": 0.38,
+      "rules_r3_r5": 0.38,
+      "rules_r3_r5_all_reports": 1.934
+    },
+    "mean_detection": {
+      "model": 0.528,
+      "rules_r3_r5": 0.237
+    },
+    "at_threshold": {
+      "mean_detection": 0.298,
+      "false_alarms_per_hour": 0.063,
+      "false_alarms_per_hour_all_reports": 0.077
+    },
+    "detection": [
+      {
+        "kind": "descent",
+        "amount": 12.0,
+        "seconds": 60,
+        "model": 0.83,
+        "rules_r3_r5": 0.015
+      },
+      {
+        "kind": "descent",
+        "amount": 20.0,
+        "seconds": 60,
+        "model": 0.965,
+        "rules_r3_r5": 0.015
+      },
+      {
+        "kind": "descent",
+        "amount": 35.0,
+        "seconds": 60,
+        "model": 0.995,
+        "rules_r3_r5": 0.93
+      },
+      {
+        "kind": "climb",
+        "amount": 20.0,
+        "seconds": 60,
+        "model": 0.96,
+        "rules_r3_r5": 0.045
+      },
+      {
+        "kind": "deceleration",
+        "amount": 0.6,
+        "seconds": 60,
+        "model": 0.085,
+        "rules_r3_r5": 0.015
+      },
+      {
+        "kind": "deceleration",
+        "amount": 1.5,
+        "seconds": 40,
+        "model": 0.275,
+        "rules_r3_r5": 0.095
+      },
+      {
+        "kind": "deceleration",
+        "amount": 3.0,
+        "seconds": 30,
+        "model": 0.725,
+        "rules_r3_r5": 0.96
+      },
+      {
+        "kind": "acceleration",
+        "amount": 1.5,
+        "seconds": 40,
+        "model": 0.305,
+        "rules_r3_r5": 0.11
+      },
+      {
+        "kind": "turn",
+        "amount": 2.0,
+        "seconds": 90,
+        "model": 0.41,
+        "rules_r3_r5": 0.07
+      },
+      {
+        "kind": "turn",
+        "amount": 4.0,
+        "seconds": 60,
+        "model": 0.64,
+        "rules_r3_r5": 0.095
+      },
+      {
+        "kind": "turn",
+        "amount": 7.0,
+        "seconds": 30,
+        "model": 0.795,
+        "rules_r3_r5": 0.85
+      },
+      {
+        "kind": "turn",
+        "amount": 3.0,
+        "seconds": 240,
+        "model": 0.29,
+        "rules_r3_r5": 0.17
+      },
+      {
+        "kind": "zigzag",
+        "amount": 10.0,
+        "seconds": 240,
+        "model": 0.115,
+        "rules_r3_r5": 0.095
+      },
+      {
+        "kind": "zigzag",
+        "amount": 25.0,
+        "seconds": 240,
+        "model": 0.225,
+        "rules_r3_r5": 0.14
+      },
+      {
+        "kind": "swings",
+        "amount": 60.0,
+        "seconds": 240,
+        "model": 0.085,
+        "rules_r3_r5": 0.09
+      },
+      {
+        "kind": "swings",
+        "amount": 200.0,
+        "seconds": 240,
+        "model": 0.745,
+        "rules_r3_r5": 0.095
+      }
+    ]
+  },
+  "sha256": "fcb0b057b67cac9242c9d2ad85f1d51cae8a1dfd677b45a667ecc737c9cf3673"
+}

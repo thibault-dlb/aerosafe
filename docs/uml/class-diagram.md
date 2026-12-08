@@ -90,7 +90,13 @@ classDiagram
     <<bonus>>
     +DateTime computedAt
     +Decimal score
-    +String model
+    +Decimal error
+  }
+  class DetectionModel {
+    <<bonus>>
+    +String version
+    +String algorithm
+    +String checksum
   }
 
   Aircraft "1" --> "0..*" Observation : emits
@@ -106,7 +112,8 @@ classDiagram
   User "1" <-- "0..*" RefreshToken : owns
   Flight ..> FlightStatistics : computes
   Aircraft "1" --> "0..*" AnomalyScore : scored (bonus)
-  AnomalyScore "0..1" --> "0..*" Alert : may raise (bonus)
+  Flight "1" <-- "0..*" AnomalyScore : scored on (bonus)
+  AnomalyScore "0..*" --> "1" DetectionModel : given by (bonus)
 ```
 
 ### Design choices
@@ -125,7 +132,8 @@ classDiagram
 | `Criticality`, `Unit` and `Role` are classes | Value lists are reference tables, never an enum ([database conventions](../database-conventions.md) §5) |
 | `User` holds an argon2id hash and is anonymised, never deleted | Authentication is built in the API (A-06); a deletion request anonymises the row so processed alerts stay consistent (C-05) |
 | `RefreshToken` stores only a hash | The token itself lives in an `HttpOnly` cookie; the hash allows revocation |
-| `AnomalyScore` is optional | AI module (bonus). It has no table yet, see [points for the team](#points-for-the-team) |
+| `AnomalyScore` and `DetectionModel` | [AI module](../ai-module.md) (bonus). An alert of the rule `IA` is an ordinary `Alert`: it has no link to a score |
+| `Alert` may carry a verdict on its data | The AI module says whether a measurement error is likely; the verdict is a reference table |
 
 ## Service and rule classes
 
@@ -232,7 +240,8 @@ Names follow the [database conventions](../database-conventions.md). Columns are
 | Role | `R_ROLE` | code, label | `CD_ROLE`, `LB_ROLE` |
 | Criticality | `R_CRITICITE` | code, label | `CD_CRITICITE`, `LB_CRITICITE` |
 | Unit | `R_UNITE` | code, label | `CD_UNITE`, `LB_UNITE` |
-| AnomalyScore (bonus) | `SCORE_ANOMALIE` | computedAt, score, model | no table yet |
+| AnomalyScore (bonus) | `SCORE_ANOMALIE` | computedAt, score, error; aircraft, flight, model, factor | `DT_CALCUL`, `NB_SCORE`, `NB_ERREUR`; `ID_AERONEF`, `ID_VOL`, `ID_MODELE_DETECTION`, `ID_FACTEUR_ANOMALIE` |
+| DetectionModel (bonus) | `MODELE_DETECTION` | version, algorithm, training period, checksum | `CD_VERSION`, `LB_ALGORITHME`, `DT_DEBUT_DONNEES`, `DT_FIN_DONNEES`, `LB_EMPREINTE` |
 | FlightStatistics | none | | Computed from the observations of a flight, not stored |
 
 ## Points for the team
@@ -240,5 +249,4 @@ Names follow the [database conventions](../database-conventions.md). Columns are
 | Point | Detail | Proposal |
 | --- | --- | --- |
 | Observed value and threshold of an alert | The first design of the schema allowed `NB_VALEUR_OBSERVEE` and `NB_SEUIL` to be empty (team decision A-03), but specifications §VI.1.6 lists them among the minimum content of an alert | Make both `NOT NULL`: the engine fills them for every rule R1 to R5 anyway, and the schema then satisfies both documents |
-| `SCORE_ANOMALIE` | Present in this diagram as a bonus class, absent from the schema | Add the table when the AI module starts, or add it now as an optional table |
 | Collection state on the Dashboard | The Dashboard shows the last collection and its errors (A-04) but no table stores them | Decide whether the state is kept in a table or only in the logs |

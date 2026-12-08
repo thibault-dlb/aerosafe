@@ -6,7 +6,7 @@ import { AIRCRAFT_SILHOUETTE } from "@/components/ui/IconSet";
 import styles from "./RuleDiagram.module.css";
 
 export interface RuleDiagramProps {
-  /** The code of the rule, `R1` to `R5`. A rule added later has no diagram: nothing is drawn. */
+  /** The code of the rule, `R1` to `R5` or `IA`. A rule added later has no diagram: nothing is drawn. */
   code: string;
   className?: string;
 }
@@ -108,6 +108,27 @@ function Turn({ t }: { t: Translate }) {
   );
 }
 
+/** IA: how often each score is seen, and the rare situations beyond the threshold. */
+function Rarity({ t }: { t: Translate }) {
+  return (
+    <>
+      <path className={styles.axis} d="M10 70H212" />
+      <path className={styles.ok} d="M14 69C42 68 50 22 82 22S122 66 160 68" />
+      <path className={styles.threshold} d="M170 24V78" />
+      <text className={styles.thresholdLabel} x={173} y={32}>
+        {t("diagram.threshold")}
+      </text>
+      <circle className={`${styles.fillBad} ${styles.pop}`} cx={192} cy={64} r={4} />
+      <text className={`${styles.alert} ${styles.pop}`} x={189} y={54}>
+        !
+      </text>
+      <text className={styles.label} x={44} y={90}>
+        {t("diagram.ordinary")}
+      </text>
+    </>
+  );
+}
+
 /**
  * A small animated drawing of what a rule measures and where its threshold falls. With
  * reduced motion, it shows its final state.
@@ -130,6 +151,9 @@ export default function RuleDiagram({ code, className }: RuleDiagramProps) {
       break;
     case "R5":
       drawing = <Turn t={t} />;
+      break;
+    case "IA":
+      drawing = <Rarity t={t} />;
       break;
     default:
       return null;

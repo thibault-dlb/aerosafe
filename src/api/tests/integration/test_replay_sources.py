@@ -245,7 +245,7 @@ class TestRulesInAReplay:
             (await session.get(Rule, a.rule_id)).code for a in await alerts_of(session, aircraft)
         }
         assert codes <= {"R3", "R4", "R5"}
-        assert report.rules == 3
+        assert report.rules == 4  # R3, R4, R5 and IA, which says nothing without a model
 
 
 async def alerts_of(session: AsyncSession, aircraft: int) -> list[Alert]:

@@ -23,6 +23,7 @@ describe("MapTheme", () => {
       "--basemap-grid": "#060606",
       "--basemap-rings": "#070707",
       "--basemap-text": "#080808",
+      "--rule-ia": "#090909",
     };
     for (const [name, value] of Object.entries(tokens)) root.style.setProperty(name, value);
     document.body.appendChild(root);
@@ -43,6 +44,7 @@ describe("MapTheme", () => {
       grid: "#060606",
       rings: "#070707",
       text: "#080808",
+      ai: "#090909",
     });
     root.remove();
   });

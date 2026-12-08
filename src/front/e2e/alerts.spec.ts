@@ -62,6 +62,13 @@ test("a Supervisor opens the details of an alert and marks it as processed", asy
     const items = processed ? [] : [ALERT];
     return route.fulfill({ json: { items, total: items.length } });
   });
+  // What the AI module saw around the alert.
+  const score = { at: ALERT.triggered_at, score: 42, factor: "SPEED" };
+  await page.route("**/api/v1/anomalies/alerts/**", (route) =>
+    route.fulfill({
+      json: { alert_id: ALERT.id, flight_id: "01E2EFLIGHT0000000000001", threshold: 99.9, score, model: "AIRLINER", items: [score] },
+    }),
+  );
 
   await page.goto("/alerts");
   await page.getByRole("button", { name: "Détails de R3 pour F-GKXA" }).click();
@@ -70,6 +77,8 @@ test("a Supervisor opens the details of an alert and marks it as processed", asy
   await expect(details).toContainText("R3 · Variation d'altitude");
   await expect(details).toContainText("42 m/s");
   await expect(details).toContainText("seuil 25 m/s");
+  await expect(details).toContainText("Note de l'IA à ce moment : 42 (Vitesse).");
+  await expect(details.getByRole("link", { name: "Voir le vol" })).toHaveAttribute("href", "/flights/01E2EFLIGHT0000000000001");
 
   await details.getByRole("button", { name: "Marquer comme traitée" }).click();
 

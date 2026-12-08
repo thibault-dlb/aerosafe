@@ -121,7 +121,15 @@ export class TrafficLayer {
     const seen = new Set<string>();
     for (const data of aircraft) {
       seen.add(data.id);
-      const motion = DeadReckoning.motion(data.lat, data.lon, data.heading, data.speed, data.onGround, data.contactAt ?? now);
+      const motion = DeadReckoning.motion(
+        data.lat,
+        data.lon,
+        data.heading,
+        data.speed,
+        data.onGround,
+        data.contactAt ?? now,
+        data.altitude,
+      );
       const known = this.movers.get(data.id);
       if (known) {
         const before = this.estimate(known, now, real);

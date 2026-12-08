@@ -158,3 +158,16 @@ describe("Alert.status", () => {
     expect(alert({ processedAt: TRIGGERED }).status).toBe("processed");
   });
 });
+
+describe("AlertTable and the AI module", () => {
+  it("flags the alerts whose data the module doubts, and no other", () => {
+    const doubtful = Alert.fromJson({
+      id: "A9", aircraft_id: "01JC", icao24: "3c6444", registration: null, rule_code: "R3", rule_description: "",
+      triggered_at: TRIGGERED.toISOString(), episode_ended_at: null, observed_value: 80, threshold: 30, unit: "m/s",
+      message: "", criticality: "HIGH", processed_at: null, verdict: "ERROR", error_probability: 0.97,
+    });
+    renderWithPreferences(<AlertTable alerts={[doubtful, alert()]} />);
+
+    expect(screen.getAllByText("Mesure douteuse")).toHaveLength(1);
+  });
+});

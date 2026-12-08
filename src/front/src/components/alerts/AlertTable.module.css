@@ -88,3 +88,11 @@ button.process {
     display: none;
   }
 }
+
+/* The AI module doubts the data behind the alert. */
+.doubt {
+  display: block;
+  color: var(--color-warning);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}

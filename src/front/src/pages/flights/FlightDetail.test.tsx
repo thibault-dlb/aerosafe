@@ -3,11 +3,14 @@ import { Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Observation } from "@/models/Aircraft";
+import { FlightScores, ScorePoint } from "@/models/Anomaly";
 import { Flight, FlightDetail as Detail, FlightStatistics, TrajectoryGap } from "@/models/Flight";
 import { ApiError } from "@/services/ApiClient";
 import type { AircraftService } from "@/services/AircraftService";
+import type { AnomalyService } from "@/services/AnomalyService";
 import { MapService } from "@/services/MapService";
 import { renderInApp } from "@/test/app";
+import { fakeSession } from "@/test/auth";
 
 import FlightDetail from "./FlightDetail";
 
@@ -150,5 +153,53 @@ describe("FlightDetail", () => {
     });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Ce vol n'existe pas.");
+  });
+});
+
+describe("FlightDetail anomaly score", () => {
+  function renderFor(role: "USER" | "SUPERVISOR", flightScores: () => Promise<FlightScores>) {
+    const service = { flight: async () => new Detail(SUMMARY, [at(0, 9000), at(30, 10000)], [], STATS) } as unknown as AircraftService;
+    const anomalies = { flightScores: vi.fn(flightScores) };
+    renderInApp(
+      <Routes>
+        <Route path="/flights/:flightId" element={<FlightDetail service={service} anomalyService={anomalies as unknown as AnomalyService} />} />
+      </Routes>,
+      { path: `/flights/${ID}`, session: fakeSession("authenticated", role) },
+    );
+    return anomalies.flightScores;
+  }
+
+  const SCORES = new FlightScores(99.9, [new ScorePoint(new Date(T0), 12, "SPEED"), new ScorePoint(new Date(T0 + 30_000), 40, "SPEED")]);
+
+  it("shows the score of the flight to a Supervisor", async () => {
+    const scores = renderFor("SUPERVISOR", async () => SCORES);
+
+    expect(await screen.findByRole("region", { name: "Note d'anomalie" })).toBeInTheDocument();
+    expect(scores).toHaveBeenCalledWith(ID);
+  });
+
+  it("puts the score with the profiles and marks its unusual moments on the map", async () => {
+    renderFor("SUPERVISOR", async () => new FlightScores(99.9, [new ScorePoint(new Date(T0), 12, "SPEED"), new ScorePoint(new Date(T0 + 30_000), 99.95, "HEADING")]));
+
+    const score = await screen.findByRole("region", { name: "Note d'anomalie" });
+    expect(screen.getByRole("region", { name: "Profils" })).toContainElement(score);
+    expect(screen.getByText("Points sur la trajectoire : moments où la note de l'IA dépasse le seuil (1)")).toBeInTheDocument();
+    expect(screen.getByText(/le même instant se lit sur les trois/)).toBeInTheDocument();
+  });
+
+  it("does not ask for it for a User", async () => {
+    const scores = renderFor("USER", async () => SCORES);
+
+    await screen.findByRole("heading", { level: 1, name: "DLH4AB" });
+    expect(scores).not.toHaveBeenCalled();
+    expect(screen.queryByRole("region", { name: "Note d'anomalie" })).not.toBeInTheDocument();
+  });
+
+  it("does without when the flight has no score", async () => {
+    const scores = renderFor("SUPERVISOR", () => Promise.reject(new ApiError(404)));
+
+    await screen.findByRole("heading", { level: 1, name: "DLH4AB" });
+    await waitFor(() => expect(scores).toHaveBeenCalled());
+    expect(screen.queryByRole("region", { name: "Note d'anomalie" })).not.toBeInTheDocument();
   });
 });

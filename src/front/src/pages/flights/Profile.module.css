@@ -74,3 +74,11 @@
   stroke: var(--color-surface);
   stroke-width: 2;
 }
+
+/* An instant the anomaly score finds unusual: behind the curve, in the colour of the rule IA. */
+.mark {
+  fill: none;
+  stroke: var(--rule-ia);
+  stroke-width: 2;
+  opacity: 0.55;
+}

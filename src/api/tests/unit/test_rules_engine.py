@@ -222,7 +222,7 @@ async def test_stops_early_without_aircraft() -> None:
 
 
 def test_the_registry_knows_r1_to_r5() -> None:
-    assert RuleRegistry().codes == ["R1", "R2", "R3", "R4", "R5"]
+    assert RuleRegistry().codes == ["IA", "R1", "R2", "R3", "R4", "R5"]
     assert RuleRegistry().get("R9") is None
 
 

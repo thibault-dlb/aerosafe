@@ -5,6 +5,7 @@ import { Alert, AlertPage } from "@/models/Alert";
 import { Rule } from "@/models/Rule";
 import { ApiError } from "@/services/ApiClient";
 import type { AlertService } from "@/services/AlertService";
+import type { AnomalyService } from "@/services/AnomalyService";
 import type { RuleService } from "@/services/RuleService";
 import { renderInApp } from "@/test/app";
 
@@ -47,7 +48,9 @@ function renderWith(
     get: vi.fn(options.get ?? (async (id: string) => alert(id))),
   } as unknown as AlertService;
   const ruleService = { list: vi.fn(async () => RULES) } as unknown as RuleService;
-  renderInApp(<Alerts service={service} ruleService={ruleService} />, { path: options.path });
+  // Without the AI module: the details do without what it saw.
+  const anomalyService = { alertContext: vi.fn(() => Promise.reject(new Error("no module"))) } as unknown as AnomalyService;
+  renderInApp(<Alerts service={service} ruleService={ruleService} anomalyService={anomalyService} />, { path: options.path });
   return {
     search: service.search as ReturnType<typeof vi.fn>,
     process: service.process as ReturnType<typeof vi.fn>,
@@ -135,6 +138,19 @@ describe("Alerts", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Haute" }));
     await waitFor(() => expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ criticality: undefined })));
+  });
+
+  it("hides the alerts the AI module puts down to a measurement error, and shows them again", async () => {
+    const { search } = renderWith(async () => new AlertPage([], 0));
+    await screen.findByText("Ciel calme");
+    expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ doubtful: undefined }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Masquer les mesures douteuses" }));
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ doubtful: false })));
+    expect(screen.getByRole("button", { name: "Masquer les mesures douteuses" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Masquer les mesures douteuses" }));
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ doubtful: undefined })));
   });
 
   it("applies the rule, the address and the period of the other filters", async () => {

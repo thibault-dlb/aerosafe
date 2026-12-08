@@ -148,7 +148,7 @@ class TestEvaluateInTransaction:
             calls.append("record")
 
         session = FakeSession()
-        monkeypatch.setattr(replay_scheduler, "RulesEngine", FakeEngine)
+        monkeypatch.setattr(replay_scheduler, "rules_engine", FakeEngine)
         monkeypatch.setattr(replay_scheduler.DatabaseReplayStore, "record_evaluation", record)
 
         await evaluate_in_transaction(session, T0)

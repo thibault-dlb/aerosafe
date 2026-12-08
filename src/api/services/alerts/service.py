@@ -2,14 +2,15 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from sqlalchemy import Select, case, func, select
+from sqlalchemy import Select, case, func, or_, select
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.data_mode import DataMode
 from core.repository import Repository
-from models import Aircraft, Alert, Criticality, Rule, Unit
+from models import Aircraft, Alert, Criticality, MeasurementVerdict, Rule, Unit
 from schemas.alert import AlertOut, AlertPage
+from services.anomaly.verdict import VerdictCode
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,8 @@ class AlertFilters:
     status: AlertStatus | None = None
     criticality: str | None = None
     icao24: str | None = None
+    # True: only the alerts the AI module judged a probable measurement error; False: all but them.
+    doubtful: bool | None = None
     start: datetime | None = None
     end: datetime | None = None
     sort: AlertSort = AlertSort.TRIGGERED_AT
@@ -86,7 +89,7 @@ class AlertService:
         self._alerts = Repository(session, Alert)
 
     def base_query(self) -> Select:
-        """Active alerts with their aircraft, rule, unit and criticality."""
+        """Active alerts with their aircraft, rule, unit, criticality and verdict on the data."""
         return (
             self._alerts.select()
             .add_columns(
@@ -97,11 +100,13 @@ class AlertService:
                 Rule.description.label("rule_description"),
                 Unit.code.label("unit"),
                 Criticality.code.label("criticality"),
+                MeasurementVerdict.code.label("verdict"),
             )
             .join(Aircraft, Alert.aircraft_id == Aircraft.id)
             .join(Rule, Alert.rule_id == Rule.id)
             .join(Unit, Rule.unit_id == Unit.id)
             .outerjoin(Criticality, Alert.criticality_id == Criticality.id)
+            .outerjoin(MeasurementVerdict, Alert.verdict_id == MeasurementVerdict.id)
         )
 
     @staticmethod
@@ -113,6 +118,17 @@ class AlertService:
             statement = statement.where(Rule.code == filters.rule_code)
         if filters.criticality:
             statement = statement.where(Criticality.code == filters.criticality)
+        if filters.doubtful is not None:
+            error = (
+                select(MeasurementVerdict.id)
+                .where(MeasurementVerdict.code == VerdictCode.ERROR)
+                .scalar_subquery()
+            )
+            statement = statement.where(
+                Alert.verdict_id == error
+                if filters.doubtful
+                else or_(Alert.verdict_id.is_(None), Alert.verdict_id != error)
+            )
         if filters.icao24:
             statement = statement.where(Aircraft.icao24.startswith(filters.icao24.lower()))
         if filters.start:
@@ -248,4 +264,8 @@ class AlertService:
             message=alert.message,
             criticality=row.criticality,
             processed_at=alert.processed_at,
+            verdict=row.verdict,
+            error_probability=None
+            if alert.error_probability is None
+            else float(alert.error_probability),
         )

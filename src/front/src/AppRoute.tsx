@@ -10,6 +10,7 @@ import Accounts from "@/pages/admin/Accounts";
 import AircraftRecord from "@/pages/aircraft/AircraftRecord";
 import AircraftSearch from "@/pages/aircraft/AircraftSearch";
 import Alerts from "@/pages/alerts/Alerts";
+import Anomalies from "@/pages/anomalies/Anomalies";
 import Dashboard from "@/pages/dashboard/Dashboard";
 import FlightDetail from "@/pages/flights/FlightDetail";
 import Home from "@/pages/Home";
@@ -51,6 +52,7 @@ export const routes: RouteObject[] = [
             children: [
               { path: "/alerts", element: <Alerts /> },
               { path: "/rules", element: <Rules /> },
+              { path: "/anomalies", element: <Anomalies /> },
               { path: "/admin/accounts", element: <Accounts /> },
             ],
           },

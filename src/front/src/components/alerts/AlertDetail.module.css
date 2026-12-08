@@ -174,3 +174,51 @@
 .adjust {
   font-size: var(--text-xs);
 }
+
+.verdict {
+  padding: var(--space-3);
+  background: var(--color-raised);
+  border-left: 3px solid var(--color-data);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+
+.verdictDoubt {
+  border-left-color: var(--color-warning);
+}
+
+.verdict h3 {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.verdict p {
+  margin: 0;
+}
+
+.verdict p + p {
+  margin-top: var(--space-1);
+}
+
+/* What the AI module saw around the alert: a sentence and the score over time. */
+.ai {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--color-raised);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+
+.ai h3 {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.ai p {
+  margin: 0;
+}

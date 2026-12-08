@@ -7,8 +7,8 @@ Items the reference documents do not settle. The [project sheet](../Fiche_projet
 | ID | Topic | Status |
 | --- | --- | --- |
 | D-01 | Mapping library | Leaflet, decided on 2026-11-03 and scored against the grid in [technology choices](technology-choices.md#mapping-library-leaflet). The `react-leaflet` wrapper is under the Hippocratic License 2.1, which is not an open-source licence, so Leaflet is used directly through `MapService` |
-| D-04 | Thresholds, units and calculations of rules R1 to R5 | The sheet defers them to "a second stage" (§6). Values proposed in [business rules](business-rules.md), to validate with the team and the supervising teacher |
-| D-14 | Machine learning library (bonus) | Postponed: to be decided when the module starts |
+| D-04 | Thresholds, units and calculations of rules R1 to R5 | The sheet defers them to "a second stage" (§6). Values set in [business rules](business-rules.md) and built. The Supervisor changes a threshold from the *Règles* page (UC-05), so a value asked for at the defence needs no code change |
+| D-14 | Machine learning library (bonus) | Decided on 2026-12-07: PyTorch to train, NumPy in the application, scored in [technology choices](technology-choices.md#ai-libraries-pytorch-to-train-numpy-to-run) |
 
 Decided on 2026-11-03 and moved to [Team decisions](#team-decisions-pending-confirmation): D-02, D-05, D-06. D-01 is decided too but stays here until the licence of the wrapper is settled.
 

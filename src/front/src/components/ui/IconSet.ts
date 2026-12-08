@@ -33,6 +33,8 @@ export type IconName =
   | "ruleR3"
   | "ruleR4"
   | "ruleR5"
+  | "ruleIA"
+  | "anomaly"
   | "filter"
   | "plus"
   | "copy"
@@ -128,6 +130,10 @@ export class IconSet {
     ruleR4: [path("M4.2 17.5a8.6 8.6 0 1 1 15.6 0"), path("M12 14.5l4.2-6"), circle(12, 14.8, 1.4, true), path("M7 20.5h10")],
     // R5, heading change: a turning arrow.
     ruleR5: [path("M5.5 20.5v-8a6 6 0 0 1 6-6h8"), path("M16 3l3.5 3.5L16 10"), path("M5.5 8V3.2", undefined, "1.6 2.6")],
+    // IA, the model: a four pointed spark.
+    ruleIA: [path("M10 4l1.9 5.1L17 11l-5.1 1.9L10 18l-1.9-5.1L3 11l5.1-1.9Z"), path("M18.5 15v6M15.5 18h6")],
+    // Rules and AI: a signal with one beat that stands out.
+    anomaly: [path("M3 13h4l2.5-8 4.5 14 2.5-8 1.5 2h3")],
     filter: [path("M3.5 5h17l-6.5 8v5.5l-4 2V13Z")],
     plus: [path("M12 5v14M5 12h14")],
     copy: [rect(8.5, 8.5, 12, 12, 2), path("M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3")],
