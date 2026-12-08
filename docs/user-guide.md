@@ -117,7 +117,7 @@ Open **Anomalies** in the side bar to compare the two approaches on the data you
 2. The figures at the top count the alerts of the AI, those a movement rule (R3 to R5) also raised on the same aircraft within 2 minutes, those only one of the two raised, and the aircraft scored.
 3. **Vols les plus inhabituels** (*Most unusual flights*) lists the highest scores, with what stands out, and leads to each flight. The flight page then shows the score over time under the profiles.
 4. **Alertes par règle** (*Alerts per rule*) says how many alerts of each rule rest on consistent data and how many on a probable measurement error.
-5. **Le modèle** (*The model*) shows how the model was trained and what it detects compared with the rules.
+5. **Le modèle** (*The model*) shows how the models were trained and what they detect compared with the rules: the airliners' one, then the one of the slow aircraft (light aircraft, helicopters).
 
 On the alerts page, an alert marked **Mesure douteuse** (*Doubtful data*) probably comes from a wrong value rather than from the aircraft. Its detail gives the probability. This is an opinion: the alert is still yours to examine and process.
 

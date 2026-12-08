@@ -16,7 +16,7 @@ No flight of the history is labelled as anomalous, so the score is learnt **with
 
 ## Data
 
-The traffic of 2022 imported for the replay ([historical data](historical-data.md)): 318,623 flights over France.
+The airliners' model and the error classifier learn from the traffic of 2022 imported for the replay ([historical data](historical-data.md)): 318,623 flights over France. This history holds no slow aircraft: those come from the [traffic collected live](#airliners-and-slow-aircraft).
 
 | Use | Flights |
 | --- | --- |
@@ -35,18 +35,57 @@ The sources report at different rates (1 s in the history, 5 s for adsb.fi, 30 s
 
 ## The anomaly model
 
-The model combines three small neural networks (337,000 parameters in all). Each one also announces **how sure it is** of every value, so that a deviation counts against what was to be expected there: little in a level cruise, more in a turning approach.
+There are two models, built the same way: one for the airliners, one for the slow aircraft. The airliners' model combines three small neural networks (337,000 parameters in all). Each one also announces **how sure it is** of every value, so that a deviation counts against what was to be expected there: little in a level cruise, more in a turning approach.
 
 - two **forecasters** guess the last minute and the last two minutes of a window from what came before; they see sudden changes;
 - an **autoencoder** squeezes the window into four numbers and rebuilds it; it sees odd shapes that last, such as swings.
 
 Their errors are averaged, each divided by its own usual extreme, then turned into a **score**: the share of the ordinary windows kept aside that are less unusual than this one. A score of 99.9 means "one ordinary window in a thousand is as unusual". The **factor** (vertical, speed, heading or the whole profile) says what the networks failed to explain.
 
-## Which flights are scored
+## Airliners and slow aircraft
 
 The history only holds airliners. Run on live adsb.fi traffic, the first version of the module raised far too much: **about 5% of its scores were above 99.9**, where about 0.1% are expected. Airliners behaved as expected (0.06%); all the excess came from light aircraft and helicopters, whose ordinary flying (circuits, hovering, tight slow turns) the model had never seen.
 
-So the module only scores what it knows: a flight is scored when its ground speed went above **90 m/s** (175 knots) for at least a tenth of the last five minutes. No aircraft type is needed, so this works with every source. On a sample of live adsb.fi scores, everything under this limit was a light aircraft or a helicopter, and an airliner slowing down to land is still scored. Rules R1 to R5 still apply to every aircraft.
+Leaving them out would have been simpler, but these are flights to watch too. So they have **their own model**, learnt from the slow aircraft of the traffic collected on 2026-12-07 and 2026-12-08. A score is always read against aircraft that fly alike.
+
+- **Which model reads a window:** the airliners' one when the aircraft flew at **90 m/s** (175 knots) or more for half of the five minutes or longer, the slow one otherwise. No aircraft type is needed, so this works with every source. The median is not moved by the absurd speeds a source can start with.
+- **What it learnt from:** 123,164 windows whose speeds and headings agree with the positions (69% of the windows of slow aircraft do). The aircraft are shared out: 70% for the training, 15% to calibrate the scores and choose, 15% kept for the figures below.
+- **How it was chosen:** 32 combinations of small networks, compared on the calibration aircraft. The one kept averages two forecasters (the last 30 s and the last minute), an autoencoder and the distance of simple statistics from their usual values. The heading counts from 20 m/s, instead of 50 for the airliners.
+
+Measured on the aircraft kept aside (761 tracks, 91 hours):
+
+| Measure | Result |
+| --- | --- |
+| Ordinary windows above 99.9, with the airliners' model | 20.6% |
+| Ordinary windows above 99.9, with the slow model | 0.07% (about 0.1% expected) |
+| False alarms per hour at 99.9, slow model | 0.06 |
+| False alarms per hour, rules R3 to R5, on confirmed reports | 0.38 |
+| False alarms per hour, rules R3 to R5, on every report | 1.93 |
+| Anomalies seen at 99.9 (mean) | 29.8% |
+| Anomalies seen with as many false alarms as the rules (mean) | **52.8%**, against 23.7% for the rules |
+
+With as many false alarms on both sides:
+
+| Anomaly added | Duration | Model | Rules R3 to R5 |
+| --- | --- | --- | --- |
+| Descent at 12 m/s | 60 s | 83% | 2% |
+| Descent at 20 m/s | 60 s | 96% | 2% |
+| Descent at 35 m/s | 60 s | 99% | 93% |
+| Climb at 20 m/s | 60 s | 96% | 4% |
+| Deceleration of 0.6 m/s² | 60 s | 8% | 2% |
+| Deceleration of 1.5 m/s² | 40 s | 28% | 10% |
+| Deceleration of 3 m/s² | 30 s | 72% | **96%** |
+| Acceleration of 1.5 m/s² | 40 s | 30% | 11% |
+| Turn at 2 °/s | 90 s | 41% | 7% |
+| Turn at 4 °/s | 60 s | 64% | 10% |
+| Turn at 7 °/s | 30 s | 80% | **85%** |
+| Turn at 3 °/s | 240 s | 29% | 17% |
+| Zigzag of ±10° | 240 s | 12% | 10% |
+| Zigzag of ±25° | 240 s | 22% | 14% |
+| Altitude swings of ±60 m | 240 s | 8% | 9% |
+| Altitude swings of ±200 m | 240 s | 74% | 10% |
+
+A climb or a descent stands out much more than for an airliner. Changes of speed and zigzags are hard to see: light aircraft and helicopters make them all the time.
 
 ### Measured on live traffic
 
@@ -63,7 +102,14 @@ Over 36 minutes that day, while builds and test suites also ran on the same comp
 
 ## Measurement error or real situation
 
-`services/anomaly/evidence.py` reads the reports around the instant of the alert and measures clues: does the jump come back, does it last, does the movement go on, does the reported speed and heading agree with the distance covered on the map, are some values physically impossible. A small network gives the probability of a measurement error.
+`services/anomaly/evidence.py` reads the reports around the instant of the alert and measures clues:
+
+- does the jump come back, does it last, does the movement go on;
+- do the reported speed and heading agree with the distance covered on the map, between close positions and between positions 20 s apart;
+- are some values physically impossible, or frozen from one report to the next;
+- how long the flight has been followed: a source often starts with a wrong speed and corrects it little by little.
+
+A small network gives the probability of a measurement error. It learnt from errors and manoeuvres added to real flights, of airliners and of slow aircraft alike: spikes, jumps, bursts of noise, values of another aircraft, a **wrong speed and heading when a source starts to follow an aircraft**, and **values stuck** while the aircraft goes on.
 
 | Probability | Verdict |
 | --- | --- |
@@ -134,48 +180,62 @@ The figures above compare at equal false alarms. In the application, the rule `I
 | 99.97 | 0.036 | 55.2% | 0.075 | 47.2% |
 | 99.99 | 0.013 | 23.8% | 0.025 | 16.8% |
 
-Of the alerts raised on untouched flights at 99.9, the classifier below judges 42% to be measurement errors, 34% consistent data and leaves 24% undecided (61%, 10% and 29% with reports every 30 s).
+Of the alerts raised on untouched flights at 99.9, the classifier below judges 43% to be measurement errors, 49% consistent data and leaves 8% undecided (49%, 16% and 35% with reports every 30 s).
 
 ### Measurement error or real situation
 
-50,001 cases: errors of measurement and real manoeuvres added to flights of August.
+Errors of measurement and real manoeuvres added to flights never used for the training: 50,001 cases on airliners (August) and 25,000 on slow aircraft of the collected traffic.
 
-| Measure | Result |
-| --- | --- |
-| Right answers, taking 0.5 as the limit | 95.7% |
-| Cases where a verdict is given (`ERROR` or `REAL`) | 91.1% |
-| Right verdicts among them | 99.1% |
-| Real situation called an error | 0.7% |
-| Error called a real situation | 1.0% |
-| For comparison: physical limits alone | 79.9% |
-| For comparison: gradient boosting (scikit-learn) | 95.9% |
+| Measure | Airliners | Slow aircraft |
+| --- | --- | --- |
+| Right answers, taking 0.5 as the limit | 96.4% | 93.5% |
+| Cases where a verdict is given (`ERROR` or `REAL`) | 92.8% | 88.6% |
+| Right verdicts among them | 99.2% | 97.3% |
+| Real situation called an error | 0.6% | 1.6% |
+| Error called a real situation | 1.0% | 3.1% |
+
+On the same airliner cases, physical limits alone give 78.3% of right answers, and gradient boosting (scikit-learn) 96.4%.
+
+By kind of case, on the airliners:
+
+| What was added | Right verdict | Opposite verdict |
+| --- | --- | --- |
+| Wrong speed and heading when the source starts to follow | 97.9% | 0.3% |
+| Values stuck on a wrong figure | 95.0% | 0.6% |
+| Real manoeuvre | 89.4% | 0.9% |
+| Spike, jump, noise or value of another aircraft | 88.4% | 2.2% |
+
+The rest is left undecided.
 
 It depends mostly on how often the aircraft reports, and on whether what followed is known:
 
 | Reports every | Moment | Verdict given | Right among them |
 | --- | --- | --- | --- |
-| 1 s | When it happens | 98.6% | 99.7% |
-| 5 s | When it happens | 94.9% | 98.9% |
-| 5 s | 60 s later | 98.9% | 99.6% |
-| 30 s | When it happens | 34.8% | 94.8% |
-| 30 s | 60 s later | 82.0% | 97.0% |
+| 1 s | When it happens | 98.5% | 99.7% |
+| 5 s | When it happens | 95.8% | 99.0% |
+| 5 s | 60 s later | 99.1% | 99.6% |
+| 30 s | When it happens | 43.9% | 95.3% |
+| 30 s | 60 s later | 87.2% | 97.8% |
 
 On the triggers that rules R3 to R5 really give on August, with reports every 5 s:
 
 | Rule | Triggers | Judged a measurement error | Judged consistent | Undecided |
 | --- | --- | --- | --- | --- |
-| R3 (altitude) | 3,363 | 90.6% | 1.1% | 8.3% |
-| R4 (speed) | 559 | 25.9% | 64.8% | 9.3% |
-| R5 (heading) | 79 | 87.3% | 0.0% | 12.7% |
+| R3 (altitude) | 3,363 | 89.7% | 1.2% | 9.1% |
+| R4 (speed) | 559 | 44.2% | 37.6% | 18.2% |
+| R5 (heading) | 79 | 84.8% | 1.3% | 13.9% |
 
-Nobody knows the truth for these real triggers: the table says what the classifier thinks of them, not how often it is right. It does suggest that most R3 triggers of this history come from wrong altitudes.
+Nobody knows the truth for these real triggers: the table says what the classifier thinks of them, not how often it is right. It does suggest that most R3 triggers of this history come from wrong altitudes. On R4 the opinion moved a lot when the classifier learnt the new defects (65% were judged consistent before): it depends on the errors we assume, and cannot be checked here.
+
+On the 965 alerts of `IA` of one day of live adsb.fi traffic, the undecided verdicts fell from 25% to 9%, and on the alerts of light aircraft those judged measurement errors rose from 37% to 87%. The two figures include the change of the instant that is judged (see above).
 
 ## Limits
 
 - **No real anomaly is labelled.** The figures say how the model does on anomalies we designed; they do not say how often it is right in real life, nor that an "untouched" flight held nothing unusual.
 - The error classifier is measured on errors we added. On the real alerts of the history, nobody knows the truth.
 - The module sees movements only: lost contact (R1) and missing position (R2) stay the business of the rules.
-- Light aircraft, helicopters and slow flight are not scored. The verdict on the data of their R3 to R5 alerts is given, but it was learnt on airliners.
+- The slow model learnt from less than two days of one season. Other weather, other seasons and rarer activities (aerobatics, parachute drops, aerial work) will look more unusual than they are.
+- An airliner or a turboprop facing a very strong wind can fall below 90 m/s over the ground and be read by the slow model.
 - Small, slow deviations are mostly missed, by the model and by the rules.
 - With reports every 30 s (OpenSky), less is seen: at equal false alarms the model does no better than the rules on average (14.0% against 13.7%). With the OpenSky profile that collects every 120 s, flights are not scored.
 - Ground speed includes the wind, and the history has no flight on the ground: aircraft on the ground are not scored.
@@ -189,7 +249,7 @@ Nobody knows the truth for these real triggers: the table says what the classifi
 | Rule `IA`, threshold editable by the Supervisor | `services/anomaly/rule.py`, migration `0072` |
 | API of the comparison | `/api/v1/anomalies`, see [API](api.md#anomalies-apiv1anomalies) |
 | Tables | `MODELE_DETECTION`, `SCORE_ANOMALIE`, `R_FACTEUR_ANOMALIE`, `R_VERDICT_MESURE`, see [data model](data-model.md) |
-| Trained models | `services/anomaly/trained/`: a description in JSON and its arrays, checked with SHA-256. No pickle: loading a model runs no code |
+| Trained models (`anomaly`, `anomaly_slow`, `verdict`) | `services/anomaly/trained/`: a description in JSON and its arrays, checked with SHA-256. No pickle: loading a model runs no code |
 
 A flight is scored at most every 30 s. The application applies the models with NumPy only: PyTorch is needed to train them, not to run them.
 
@@ -211,7 +271,9 @@ uv run scripts/ai/lab.py --per-flight 6 --windows 1500000 \
     --only "<name>" --confirm 2 4 6 9 10 12                  # the figures of the chosen one
 uv run scripts/ai/export_model.py --detector "<name>" \
     --report data/ai/reports/lab-10x30-confirm.json          # writes the model of the application
+uv run scripts/ai/extract_flights.py --live                 # archives the traffic collected live
 uv run scripts/ai/verdict_lab.py                             # trains and writes the error classifier
+uv run scripts/ai/slow_lab.py                                # chooses and writes the slow model
 ```
 
-`extract_flights.py --live` archives the reports collected live, before the adsb.fi ones are purged. The extracted data stays in `data/`, which is never committed.
+The last two scripts also need the archived live traffic: `extract_flights.py --live` copies it before the adsb.fi reports are purged. The extracted data stays in `data/`, which is never committed.

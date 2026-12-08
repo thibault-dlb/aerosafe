@@ -266,7 +266,7 @@ The [AI module](ai-module.md), for a Supervisor only (UC-07). `scores` and `comp
 
 | Method and path | Parameters | Answer |
 | --- | --- | --- |
-| `GET /model` | | Whether a model is loaded, its version, method, training data and measured results, the results of the error classifier, the threshold of the rule `IA` and whether it is active |
+| `GET /model` | | Whether a model is loaded; version, method, training data and measured results of the airliners' model (`model`) and of the slow aircraft's one (`slow_model`); the results of the error classifier, the threshold of the rule `IA` and whether it is active |
 | `GET /scores` | `flight` (ULID) | The scores of the flight over time, each with its factor, and the threshold. `404` for an unknown flight |
 | `GET /comparison` | `start`, `end`, `hours` | Over the period (24 hours by default, 31 days at most): alerts per rule and per verdict, how many alerts of `IA` and of R3 to R5 are about the same situation (same aircraft within 2 minutes), the distribution of the scores and the 20 most unusual flights |
 
