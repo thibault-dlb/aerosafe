@@ -75,6 +75,11 @@ class VerdictModel:
         logits = self._network.forward(scaled)[:, 0]
         return 1.0 / (1.0 + np.exp(-np.clip(logits, -50, 50)))
 
+    def judge_period(self, track: Track, start: float, end: float) -> Judgement | None:
+        """The verdict on a score that covers `start` to `end`, given where the flight departs
+        the most there."""
+        return self.judge(track, self._extractor.sharpest_instant(track, start, end))
+
     def judge(self, track: Track, at: float) -> Judgement | None:
         """The verdict on what happened at `at`, or `None` with too few reports to say."""
         evidence = self._extractor.extract(track, at)

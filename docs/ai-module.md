@@ -73,6 +73,8 @@ Over 36 minutes that day, while builds and test suites also ran on the same comp
 
 An alert is judged when it is raised, with the reports known then, and again 60 s later with what followed.
 
+R3 to R5 compare two close reports, so their alert is judged at its own instant. A score of `IA` covers 5 minutes of flight, and what made it can be anywhere in them: the verdict is given on the sharpest change of those minutes, once the impossible values are removed. Judged at the instant of the alert, a wrong speed sent at take-off was already out of sight when the first score came, 5 minutes later: on a day of live traffic, 36% of the sharpest changes were more than 2 minutes older than their alert.
+
 ## Results
 
 Measured on August 2022. The anomalies are added to real, untouched flights; the model and rules R3 to R5 are compared **at the same rate of false alarms** on untouched flights.

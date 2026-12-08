@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from core.data_mode import DataMode
-from models import Alert
+from models import Alert, Rule
 from services.anomaly.features import Track
 from services.anomaly.judge import AlertReviewer
 from services.anomaly.model import Factor
@@ -174,13 +174,14 @@ def test_a_position_repeated_from_the_previous_report_counts_as_missing() -> Non
     assert built.times.tolist() == [0.0, 5.0, 10.0]
 
 
-def alert(alert_id: int, aircraft_id: int) -> Alert:
+def alert(alert_id: int, aircraft_id: int, rule: str = "R3") -> Alert:
     return Alert(
         id=alert_id,
         aircraft_id=aircraft_id,
         rule_id=1,
+        rule=Rule(code=rule),
         triggered_at=NOW,
-        message="R3",
+        message=rule,
     )
 
 
@@ -202,6 +203,29 @@ async def test_the_pending_alerts_get_a_verdict(tmp_path: Path) -> None:
     assert (spiked_alert.verdict_id, calm_alert.verdict_id, unheard.verdict_id) == (1, 2, None)
     assert spiked_alert.error_probability > 0.9
     assert spiked_alert.judged_at == NOW
+
+
+@pytest.mark.parametrize(("rule", "verdict"), [("IA", 1), ("R4", 2)])
+async def test_a_score_is_judged_where_its_minutes_depart_the_most(
+    tmp_path: Path, rule: str, verdict: int
+) -> None:
+    long_ago = track(seconds=420)
+    first = int(np.searchsorted(long_ago.times, NOW.timestamp() - 250))
+    long_ago.speed[first:] += 30.0  # the sharpest change of the five minutes scored
+    long_ago.altitude[first + 2] = 500.0  # an impossible value next to it
+    pending = alert(1, 1, rule)
+    session = MagicMock()
+    session.scalars = AsyncMock(return_value=result([pending]))
+    session.execute = AsyncMock(return_value=result([("ERROR", 1), ("REAL", 2), ("UNSURE", 3)]))
+    session.flush = AsyncMock()
+    reader = MagicMock()
+    reader.of_aircraft = AsyncMock(return_value={1: long_ago})
+
+    await AlertReviewer(session, support.verdict_model(tmp_path), reader).review(
+        NOW, DataMode.OPENSKY
+    )
+
+    assert pending.verdict_id == verdict
 
 
 async def test_a_replay_judges_only_what_has_happened(tmp_path: Path) -> None:

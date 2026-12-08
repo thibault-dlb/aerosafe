@@ -115,3 +115,16 @@ def test_the_network_applies_its_layers_with_a_gelu_between_them() -> None:
 def test_a_network_without_layers_is_refused() -> None:
     with pytest.raises(ValueError):
         Network.from_arrays({})
+
+
+def test_the_sharpest_instant_leaves_the_impossible_values_aside() -> None:
+    track = eastbound()
+    track.speed[20:] += 25.0  # possible, 100 s after the first report
+    track.altitude[40] = 500.0  # impossible: removed before any window is scored
+    extractor = EvidenceExtractor()
+    first = track.times[0]
+
+    assert extractor.sharpest_instant(track, first, track.times[-1]) == track.times[20]
+    # Outside the period asked, or with nothing in it, the end of the period is given.
+    assert extractor.sharpest_instant(track, first + 200, first + 250) == first + 250
+    assert extractor.sharpest_instant(track, first - 100, first - 50) == first - 50

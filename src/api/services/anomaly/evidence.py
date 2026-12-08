@@ -63,6 +63,24 @@ class EvidenceExtractor:
     def __init__(self, cleaner: TrackCleaner | None = None) -> None:
         self.cleaner = cleaner or TrackCleaner()
 
+    def sharpest_instant(self, track: Track, start: float, end: float) -> float:
+        """The report of `start` to `end` that departs the most from the one before it, once the
+        impossible values are removed, as they are before a window is scored. `end` when there
+        is no such report."""
+        cleaned, _ = self.cleaner.clean(track)
+        sharpest, instant = 0.0, end
+        for name, scale, reach in QUANTITIES:
+            values = getattr(cleaned, name)
+            known = ~np.isnan(values)
+            times, values = cleaned.times[known], values[known]
+            steps = np.abs(reach.difference(values[:-1], values[1:]))
+            rates = steps / np.maximum(np.diff(times), 1.0) / scale
+            rates[(times[1:] < start) | (times[1:] > end)] = 0.0
+            if len(rates) and rates.max() > sharpest:
+                index = int(np.argmax(rates))
+                sharpest, instant = float(rates[index]), float(times[index + 1])
+        return instant
+
     def extract(self, track: Track, at: float) -> Evidence | None:
         """The clues around `at`, or `None` when there are too few reports to say anything."""
         around = (track.times >= at - BEFORE_SECONDS) & (track.times <= at + AFTER_SECONDS)
