@@ -3,7 +3,9 @@
 A rule or the model points at an instant of a flight. What the aircraft did there is judged on:
 - the shape of the largest jump of each quantity: does it come back, or does it last and go on;
 - the values no aircraft can reach (`TrackCleaner`);
-- whether the reported speed and heading agree with the distance actually covered on the map.
+- whether the reported speed and heading agree with the distance actually covered on the map;
+- values that stay exactly the same, and how long the flight has been followed: a source often
+  starts with a wrong speed, holds it, and corrects it little by little.
 """
 
 from dataclasses import dataclass
@@ -17,6 +19,11 @@ BEFORE_SECONDS = 120.0
 AFTER_SECONDS = 60.0
 # Seconds over which a jump is followed, to see whether it comes back.
 FOLLOW_SECONDS = 45.0
+# Seconds between the two positions of the second comparison with the map: the noise of a
+# computed position, large over 5 s, fades.
+BASELINE_SECONDS = 20.0
+# Beyond this, a flight has been followed long enough for it not to matter.
+SETTLED_SECONDS = 300.0
 EARTH_RADIUS_M = 6_371_000.0
 
 # The thresholds of rules R3 to R5 give the scale of each quantity.
@@ -44,11 +51,20 @@ POSITION_CLUES = (
     "positions_known",
 )
 CONTEXT_CLUES = ("report_interval", "seconds_after", "altitude", "speed")
+LONG_CLUES = (
+    "long_speed_gap",
+    "long_speed_gap_at_jump",
+    "long_heading_gap",
+    "long_heading_gap_at_jump",
+    "followed",
+    "frozen",
+)
 
 EVIDENCE_NAMES = (
     tuple(f"{name}_{clue}" for name, _, _ in QUANTITIES for clue in PER_QUANTITY)
     + POSITION_CLUES
     + CONTEXT_CLUES
+    + LONG_CLUES
 )
 
 
@@ -107,6 +123,11 @@ class EvidenceExtractor:
             min(after, AFTER_SECONDS) / AFTER_SECONDS,
             self._median(part.altitude) / 10_000.0,
             self._median(part.speed) / 200.0,
+        ]
+        values += self._positions_apart(part, jump_time)
+        values += [
+            float(np.clip(at - track.times[0], 0.0, SETTLED_SECONDS)) / SETTLED_SECONDS,
+            self._frozen(part),
         ]
         array = np.nan_to_num(np.array(values, dtype=np.float32), posinf=50.0, neginf=-50.0)
         return Evidence(np.clip(array, -50.0, 50.0), after, len(indices))
@@ -169,6 +190,56 @@ class EvidenceExtractor:
             min(large, 20.0) / 4.0,
         ]
         return clues, float(times[jump + 1]), size / max(reach.slack, 1.0)
+
+    @staticmethod
+    def _frozen(track: Track) -> float:
+        """Share of the reports that repeat both the speed and the heading of the one before."""
+        same = (np.diff(track.speed) == 0) & (np.diff(track.heading) == 0)
+        return float(same.mean()) if len(same) else 0.0
+
+    def _positions_apart(self, track: Track, jump_time: float) -> list[float]:
+        """The gaps between the reports and the map, over positions `BASELINE_SECONDS` apart."""
+        unknown = [0.0] * 4
+        if track.latitude is None or track.longitude is None:
+            return unknown
+        known = np.flatnonzero(~(np.isnan(track.latitude) | np.isnan(track.longitude)))
+        if len(known) < 2:
+            return unknown
+        times = track.times[known]
+        ahead = np.searchsorted(times, times + BASELINE_SECONDS, side="left")
+        paired = ahead < len(times)
+        if not paired.any():
+            return unknown
+        first, last = known[paired], known[ahead[paired]]
+        latitude = np.radians(track.latitude)
+        longitude = np.radians(track.longitude)
+        north = (latitude[last] - latitude[first]) * EARTH_RADIUS_M
+        east = (longitude[last] - longitude[first]) * np.cos(latitude[first]) * EARTH_RADIUS_M
+        covered = np.hypot(north, east) / (track.times[last] - track.times[first])
+
+        def means(values: np.ndarray) -> np.ndarray:
+            """Mean of the reports of each pair, both ends included."""
+            present = ~np.isnan(values)
+            totals = np.concatenate([[0.0], np.cumsum(np.where(present, values, 0.0))])
+            counts = np.concatenate([[0], np.cumsum(present)])
+            number = counts[last + 1] - counts[first]
+            with np.errstate(invalid="ignore"):
+                return np.where(number > 0, (totals[last + 1] - totals[first]) / number, np.nan)
+
+        speed_gap = np.abs(means(track.speed) - covered) / np.maximum(covered, 50.0)
+        angle = np.radians(track.heading)
+        heading = np.degrees(np.arctan2(means(np.sin(angle)), means(np.cos(angle))))
+        bearing = np.degrees(np.arctan2(east, north))
+        heading_gap = np.abs((bearing - heading + 180) % 360 - 180) / 30.0
+        heading_gap = np.where(covered > 30.0, heading_gap, np.nan)
+        at_jump = (track.times[first] <= jump_time + 15) & (track.times[last] >= jump_time - 15)
+
+        results = []
+        for gap, scale in ((speed_gap, 5.0), (heading_gap, 1.0)):
+            for chosen, reduce in ((gap, np.median), (gap[at_jump], np.max)):
+                chosen = chosen[~np.isnan(chosen)]
+                results.append(float(reduce(chosen)) * scale if len(chosen) else 0.0)
+        return results
 
     def _positions(self, track: Track, jump_time: float) -> list[float]:
         """How far the reported speed and heading are from the movement on the map."""

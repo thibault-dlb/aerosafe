@@ -72,6 +72,31 @@ def test_a_heading_that_disagrees_with_the_movement_shows() -> None:
     assert clue(track, 150.0, "heading_gap_at_jump") > 1.0
 
 
+def test_a_speed_wrong_all_along_shows_over_positions_far_apart() -> None:
+    track = eastbound()
+    consistent = [clue(track, 150.0, name) for name in ("long_speed_gap", "long_heading_gap")]
+    track.speed[:], track.heading[:] = 320.0, 180.0
+
+    assert consistent == pytest.approx([0.0, 0.0], abs=0.05)
+    assert clue(track, 150.0, "long_speed_gap") > 1.0
+    assert clue(track, 150.0, "long_heading_gap") > 1.0
+
+
+@pytest.mark.parametrize(("at", "followed"), [(30.0, 0.1), (150.0, 0.5), (900.0, 1.0)])
+def test_how_long_the_flight_has_been_followed_is_a_clue(at: float, followed: float) -> None:
+    assert clue(eastbound(seconds=900), at, "followed") == pytest.approx(followed)
+
+
+def test_values_that_stop_changing_show() -> None:
+    track = eastbound()
+    track.speed[::2] += 1.0  # real reports are never perfectly steady
+    steady = clue(track, 150.0, "frozen")
+    track.speed[20:40] = 260.0
+
+    assert steady == 0.0
+    assert clue(track, 150.0, "frozen") > 0.4
+
+
 def test_without_positions_the_clues_say_so() -> None:
     track = eastbound()
     blind = Track(track.times, track.altitude, track.speed, track.heading)
