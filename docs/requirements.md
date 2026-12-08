@@ -148,4 +148,4 @@ The project sheet asks to identify actors and use cases (step 1) but lists none.
 
 - **UC-05: Configure a business rule.** The Supervisor views and adjusts the triggering thresholds of a rule. The change applies at the next evaluation.
 - **UC-06: Authenticate and manage accounts.** The user logs in. The Supervisor creates, modifies or deactivates accounts and assigns roles.
-- **UC-07: Compare deterministic and AI detection (bonus).** For a given period, the Supervisor views the alerts from rules R1 to R5 and the anomaly scores produced by the model.
+- **UC-07: Compare deterministic and AI detection (bonus).** For a given period, the Supervisor views the alerts from rules R1 to R5 and the anomaly scores produced by the model. Built: the module also gives its opinion on the data of the alerts, and shows the score of a flight on its page and around an alert in its details (see the [user guide](user-guide.md#anomalies)).

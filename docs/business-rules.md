@@ -118,4 +118,4 @@ The optional module detects anomalies through machine learning, to compare the d
 
 `IA` follows the same life as the other rules: the Supervisor sets its threshold and criticality or turns it off, one alert per episode, and it is evaluated by the same engine. A flight is scored at most every 30 s and needs 5 minutes of reports without a gap of more than 60 s. Without a trained model, the rule raises nothing.
 
-Alerts of R3, R4, R5 and `IA` also get a **verdict on their data**: probable measurement error, consistent data, or undecided. It is an opinion shown to the Supervisor: it never removes, hides or processes an alert.
+Alerts of R3, R4, R5 and `IA` also get a **verdict on their data**: probable measurement error, consistent data, or undecided. It is an opinion shown to the Supervisor: it never removes or processes an alert. The alerts page hides those judged a probable measurement error only when the Supervisor asks; the alerts without a verdict stay.

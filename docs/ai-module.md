@@ -7,8 +7,9 @@ Source: project sheet §7 (bonus: anomaly detection through machine learning, wi
 1. **Scores how unusual a flight is**, from 0 to 100, on its last five minutes. The rule `IA` raises an alert above its threshold, so these alerts live with those of R1 to R5: same episodes, same page, same processing.
 2. **Says whether the data behind an alert can be trusted.** For alerts of movement (R3, R4, R5 and `IA`), a classifier says whether the reports look like a *measurement error* or like something the aircraft really did.
 3. **Compares the two approaches** for the Supervisor, on the same traffic (UC-07, page *Anomalies*).
+4. **Shows what it saw where the Supervisor works**: the score of a flight next to its profiles and on its map, the score around any alert in its details, and a filter of the alerts that rest on a probable measurement error.
 
-The module never hides or removes an alert: it adds a score and an opinion. The rules R1 to R5 work as before, also when no model is loaded or when it fails.
+The module never removes or processes an alert: it adds a score and an opinion. It hides the doubtful ones only when the Supervisor asks, with the filter of the alerts page. The rules R1 to R5 work as before, also when no model is loaded or when it fails.
 
 ## Why this approach
 
@@ -240,6 +241,7 @@ On the 965 alerts of `IA` of one day of live adsb.fi traffic, the undecided verd
 - Small, slow deviations are mostly missed, by the model and by the rules.
 - With reports every 30 s (OpenSky), less is seen: at equal false alarms the model does no better than the rules on average (14.0% against 13.7%). With the OpenSky profile that collects every 120 s, flights are not scored.
 - Ground speed includes the wind, and the history has no flight on the ground: aircraft on the ground are not scored.
+- The opinion shown next to one of the most unusual flights is the verdict of the alert of `IA` at that moment. A moment without such an alert (the rule turned off, or the alert of an earlier episode) has none, and the flights on consistent data are sought among the 200 highest scores only.
 - The comparison reads every score of the period: on the development computer, about 4 s for a day of full adsb.fi traffic (2 million scores, about 550 MB), and proportionally longer for a week.
 
 ## In the application
