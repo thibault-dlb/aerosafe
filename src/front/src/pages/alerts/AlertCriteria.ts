@@ -15,6 +15,8 @@ export interface Criteria {
   end: string;
   sort: AlertSort;
   order: "asc" | "desc";
+  /** Leaves out the alerts the AI module judged a probable measurement error. */
+  hideDoubtful: boolean;
 }
 
 /** The criteria of the alert filter form and their translation into API filters. */
@@ -31,6 +33,7 @@ export class AlertCriteria {
     end: "",
     sort: "triggered_at",
     order: "desc",
+    hideDoubtful: false,
   };
 
   /** Turns the form values into API filters for one page. */
@@ -40,6 +43,7 @@ export class AlertCriteria {
       status: criteria.status || undefined,
       criticality: criteria.criticality || undefined,
       icao24: criteria.icao24 || undefined,
+      doubtful: criteria.hideDoubtful ? false : undefined,
       start: criteria.start ? new Date(criteria.start) : undefined,
       end: criteria.end ? new Date(criteria.end) : undefined,
       sort: criteria.sort,

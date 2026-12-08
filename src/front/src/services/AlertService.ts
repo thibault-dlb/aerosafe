@@ -19,6 +19,8 @@ export interface AlertFilters {
   status?: AlertStatus;
   criticality?: Criticality;
   icao24?: string;
+  /** `true`: only the alerts the AI module judged a probable measurement error; `false`: the others. */
+  doubtful?: boolean;
   start?: Date;
   end?: Date;
   sort?: AlertSort;
@@ -45,6 +47,7 @@ export class AlertService {
     }
     const icao24 = filters.icao24?.trim();
     if (icao24) params.set("icao24", icao24);
+    if (filters.doubtful !== undefined) params.set("doubtful", String(filters.doubtful));
     if (filters.start) params.set("start", filters.start.toISOString());
     if (filters.end) params.set("end", filters.end.toISOString());
     if (filters.limit !== undefined) params.set("limit", String(filters.limit));

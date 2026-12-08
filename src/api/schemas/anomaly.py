@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -78,10 +78,17 @@ class AnomalyOut(Frozen):
 
     aircraft_id: str
     icao24: str
+    registration: str | None = None
+    aircraft_type: str | None = Field(default=None, description="ICAO type code, e.g. C172")
     flight_id: str
     at: datetime
     score: float
     factor: str
+    verdict: str | None = Field(
+        default=None,
+        description="ERROR, REAL or UNSURE: the verdict on the data of the alert of `IA` raised "
+        "at that moment; empty without such an alert",
+    )
 
 
 class ComparisonOut(Frozen):
@@ -96,3 +103,22 @@ class ComparisonOut(Frozen):
     overlap: OverlapOut
     histogram: list[ScoreBinOut]
     top: list[AnomalyOut]
+    top_consistent: list[AnomalyOut] = Field(
+        default_factory=list,
+        description="The same, among the moments whose alert of `IA` rests on consistent data",
+    )
+
+
+class AlertContextOut(Frozen):
+    """What the AI module saw around an alert, whatever its rule."""
+
+    alert_id: str
+    flight_id: str | None = Field(description="ULID of the flight the alert was raised in")
+    threshold: float | None = Field(description="Score above which `IA` alerts")
+    score: ScoreOut | None = Field(description="The score of the aircraft nearest the alert")
+    model: Literal["AIRLINER", "SLOW"] | None = Field(
+        description="Which model gave that score: the airliners' one or the slow aircraft's one"
+    )
+    items: list[ScoreOut] = Field(
+        description="Scores of the aircraft from 10 minutes before the alert to 5 minutes after"
+    )

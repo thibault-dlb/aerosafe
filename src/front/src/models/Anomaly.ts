@@ -1,3 +1,5 @@
+import type { Verdict } from "@/models/Alert";
+
 /** What explains an anomaly score most; the codes of `R_FACTEUR_ANOMALIE`. */
 export type AnomalyFactor = "VERTICAL" | "SPEED" | "HEADING" | "PROFILE";
 
@@ -35,6 +37,8 @@ export interface VerdictMetricsJson {
   accuracy_when_decided?: number;
   decided?: number;
   real_called_error?: number;
+  /** The same figures, on slow aircraft. */
+  slow_aircraft?: VerdictMetricsJson;
 }
 
 /** How often one kind of anomaly, added to real flights, is detected. */
@@ -81,14 +85,33 @@ export interface ComparisonJson {
     rules_only_errors: number;
   };
   histogram: { lower: number; upper: number; count: number }[];
-  top: {
-    aircraft_id: string;
-    icao24: string;
-    flight_id: string;
-    at: string;
-    score: number;
-    factor: AnomalyFactor;
-  }[];
+  top: AnomalyJson[];
+  /** The same, among the moments whose alert rests on consistent data. */
+  top_consistent?: AnomalyJson[];
+}
+
+/** The most unusual moment of a flight, in the comparison. */
+export interface AnomalyJson {
+  aircraft_id: string;
+  icao24: string;
+  registration?: string | null;
+  aircraft_type?: string | null;
+  flight_id: string;
+  at: string;
+  score: number;
+  factor: AnomalyFactor;
+  /** The verdict on the data of the alert of `IA` raised at that moment, if any. */
+  verdict?: Verdict | null;
+}
+
+/** JSON of `GET /v1/anomalies/alerts/{id}`. */
+export interface AlertContextJson {
+  alert_id: string;
+  flight_id: string | null;
+  threshold: number | null;
+  score: ScoreJson | null;
+  model: "AIRLINER" | "SLOW" | null;
+  items: ScoreJson[];
 }
 
 /** A model that scores the traffic. */
@@ -175,7 +198,53 @@ export class Anomaly {
     readonly at: Date,
     readonly score: number,
     readonly factor: AnomalyFactor,
+    readonly registration: string | null = null,
+    readonly aircraftType: string | null = null,
+    readonly verdict: Verdict | null = null,
   ) {}
+
+  /** The registration when known, else the ICAO24 address. */
+  get aircraftName(): string {
+    return this.registration || this.icao24;
+  }
+
+  static fromJson(json: AnomalyJson): Anomaly {
+    return new Anomaly(
+      json.aircraft_id,
+      json.icao24,
+      json.flight_id,
+      new Date(json.at),
+      json.score,
+      json.factor,
+      json.registration ?? null,
+      json.aircraft_type ?? null,
+      json.verdict ?? null,
+    );
+  }
+}
+
+/** What the AI module saw around an alert: its flight and the scores of its aircraft. */
+export class AlertContext {
+  constructor(
+    readonly flightId: string | null,
+    readonly threshold: number | null,
+    /** The score nearest the alert. */
+    readonly score: ScorePoint | null,
+    /** The model that gave it: the airliners' one or the slow aircraft's one. */
+    readonly model: "AIRLINER" | "SLOW" | null,
+    readonly points: ScorePoint[],
+  ) {}
+
+  static fromJson(json: AlertContextJson): AlertContext {
+    const point = (item: ScoreJson) => new ScorePoint(new Date(item.at), item.score, item.factor);
+    return new AlertContext(
+      json.flight_id,
+      json.threshold,
+      json.score ? point(json.score) : null,
+      json.model,
+      json.items.map(point),
+    );
+  }
 }
 
 /** UC-07: the rules and the model over the same period and the same traffic. */
@@ -194,6 +263,8 @@ export class Comparison {
     readonly rulesOnlyErrors: number,
     readonly histogram: ScoreBin[],
     readonly top: Anomaly[],
+    /** The most unusual moments whose alert rests on consistent data. */
+    readonly topConsistent: Anomaly[] = [],
   ) {}
 
   static fromJson(json: ComparisonJson): Comparison {
@@ -210,10 +281,8 @@ export class Comparison {
       json.overlap.rules_only,
       json.overlap.rules_only_errors,
       json.histogram,
-      json.top.map(
-        (item) =>
-          new Anomaly(item.aircraft_id, item.icao24, item.flight_id, new Date(item.at), item.score, item.factor),
-      ),
+      json.top.map((item) => Anomaly.fromJson(item)),
+      (json.top_consistent ?? []).map((item) => Anomaly.fromJson(item)),
     );
   }
 

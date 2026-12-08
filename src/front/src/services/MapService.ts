@@ -65,10 +65,12 @@ export class MapService {
   private readonly aircraftLayer = L.layerGroup();
   private readonly trajectoryLayer = L.layerGroup();
   private readonly areaLayer = L.layerGroup();
+  private readonly marksLayer = L.layerGroup();
   private basemap: BasemapLayer | null = null;
   private sizeObserver: ResizeObserver | null = null;
   private aircraft: MapPosition[] = [];
   private segments: MapPosition[][] = [];
+  private marks: MapPosition[] = [];
   private area: MapArea | null = null;
   private markerColors: string[] = [];
   private stopSelecting: (() => void) | null = null;
@@ -103,6 +105,7 @@ export class MapService {
     this.areaLayer.addTo(this.map);
     this.aircraftLayer.addTo(this.map);
     this.trajectoryLayer.addTo(this.map);
+    this.marksLayer.addTo(this.map);
 
     // The side bar folding, a rotated phone or a resized window change the room the map has:
     // without this Leaflet keeps drawing for the old size and leaves a blank strip.
@@ -160,6 +163,16 @@ export class MapService {
     this.segments = segments;
     this.drawSegments();
     this.fit(map, segments.flat());
+  }
+
+  /**
+   * Marks places of the trajectory with a dot, such as those where the anomaly score passes the
+   * threshold; their label shows on hover and on focus. It does not move the view.
+   */
+  showMarks(marks: MapPosition[]): void {
+    this.requireMap();
+    this.marks = marks;
+    this.drawMarks();
   }
 
   /** Draws the search area, or removes it when `null`. It does not move the view. */
@@ -245,10 +258,11 @@ export class MapService {
   }
 
   /** Number of drawn aircraft markers and trajectory lines, for tests and accessibility. */
-  get counts(): { aircraft: number; segments: number } {
+  get counts(): { aircraft: number; segments: number; marks: number } {
     return {
       aircraft: this.aircraftLayer.getLayers().length,
       segments: this.trajectoryLayer.getLayers().length,
+      marks: this.marksLayer.getLayers().length,
     };
   }
 
@@ -292,6 +306,16 @@ export class MapService {
       if (segment.length > 0) {
         this.trajectoryLayer.addLayer(L.polyline(segment.map(toLatLng), { color: selected, weight: 3 }));
       }
+    }
+  }
+
+  private drawMarks(): void {
+    const { ai, outline } = this.theme.colors();
+    this.marksLayer.clearLayers();
+    for (const mark of this.marks) {
+      const dot = L.circleMarker(toLatLng(mark), { radius: 6, color: outline, weight: 2, fillColor: ai, fillOpacity: 1 });
+      if (mark.label) dot.bindTooltip(mark.label);
+      this.marksLayer.addLayer(dot);
     }
   }
 

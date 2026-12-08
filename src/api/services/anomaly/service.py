@@ -10,7 +10,18 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.data_mode import DataMode
-from models import Aircraft, Alert, AnomalyFactor, AnomalyScore, Flight, MeasurementVerdict, Rule
+from models import (
+    Aircraft,
+    AircraftModel,
+    Alert,
+    AnomalyFactor,
+    AnomalyScore,
+    DetectionModel,
+    Flight,
+    MeasurementVerdict,
+    Observation,
+    Rule,
+)
 from schemas.anomaly import (
     AnomalyOut,
     ComparisonOut,
@@ -27,9 +38,15 @@ TOLERANCE = timedelta(minutes=2)
 # The scores crowd near 100 for the rare cases: the bins are narrower there.
 BIN_EDGES = (0.0, 50.0, 90.0, 99.0, 99.9, 100.0)
 TOP_ANOMALIES = 20
+# The flights among which those on consistent data are sought: most of the very highest scores
+# come from wrong values.
+TOP_CANDIDATES = TOP_ANOMALIES * 10
 # The most unusual flights are sought among this many of the highest scores: a flight is scored
 # every 30 s at most, so one of them needs more than four hours to hold 500 of these rows.
 TOP_ROWS = TOP_ANOMALIES * 500
+# The scores shown around an alert.
+CONTEXT_BEFORE = timedelta(minutes=10)
+CONTEXT_AFTER = timedelta(minutes=5)
 
 
 @dataclass(frozen=True)
@@ -40,6 +57,18 @@ class AlertFact:
     rule_code: str
     triggered_at: datetime
     verdict: str | None = None
+    ended_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class AlertContext:
+    """The scores of an aircraft around one of its alerts."""
+
+    flight_id: str | None
+    scores: list[ScoreOut]
+    # The score nearest the alert, and the version of the model that gave it.
+    nearest: ScoreOut | None
+    version: str | None
 
 
 class AnomalyService:
@@ -82,7 +111,25 @@ class AnomalyService:
         histogram: Counter[int] = Counter()
         for _, index, count in spread:
             histogram[index] += count
-        top = (await self._session.execute(self.top_query(start, end, mode))).all()
+        candidates = (await self._session.execute(self.top_query(start, end, mode))).all()
+        alerts_of: dict[int, list[AlertFact]] = {}
+        for fact in facts:
+            if fact.rule_code == AI_RULE:
+                alerts_of.setdefault(fact.aircraft_id, []).append(fact)
+        top = [
+            AnomalyOut(
+                aircraft_id=row.aircraft_public_id,
+                icao24=row.icao24,
+                registration=row.registration,
+                aircraft_type=row.aircraft_type,
+                flight_id=row.flight_public_id,
+                at=row.scored_at,
+                score=float(row.score),
+                factor=row.factor,
+                verdict=self.verdict_at(alerts_of.get(row.aircraft_id, []), row.scored_at),
+            )
+            for row in candidates
+        ]
         return ComparisonOut(
             start=start,
             end=end,
@@ -95,23 +142,94 @@ class AnomalyService:
                 ScoreBinOut(lower=lower, upper=upper, count=histogram[index])
                 for index, (lower, upper) in enumerate(zip(BIN_EDGES, BIN_EDGES[1:], strict=False))
             ],
-            top=[
-                AnomalyOut(
-                    aircraft_id=row.aircraft_public_id,
-                    icao24=row.icao24,
-                    flight_id=row.flight_public_id,
-                    at=row.scored_at,
-                    score=float(row.score),
-                    factor=row.factor,
-                )
-                for row in top
+            top=top[:TOP_ANOMALIES],
+            top_consistent=[item for item in top if item.verdict == VerdictCode.REAL][
+                :TOP_ANOMALIES
             ],
         )
+
+    @staticmethod
+    def verdict_at(alerts: list[AlertFact], at: datetime) -> str | None:
+        """The verdict of the alert of `IA` whose episode covers `at`: the latest one raised."""
+        covering = [
+            alert
+            for alert in alerts
+            if alert.triggered_at <= at + TOLERANCE
+            and (alert.ended_at is None or alert.ended_at >= at - TOLERANCE)
+        ]
+        latest = max(covering, key=lambda alert: alert.triggered_at, default=None)
+        return None if latest is None else latest.verdict
+
+    async def alert_context(
+        self, alert_id: str, until: datetime | None = None
+    ) -> AlertContext | None:
+        """The scores of the aircraft around an alert; `None` when there is no such alert."""
+        alert = (
+            await self._session.execute(
+                select(Alert.aircraft_id, Alert.triggered_at).where(
+                    Alert.public_id == alert_id, Alert.deleted_at.is_(None)
+                )
+            )
+        ).first()
+        if alert is None:
+            return None
+        aircraft, at = alert
+        last = at + CONTEXT_AFTER if until is None else min(at + CONTEXT_AFTER, until)
+        statement = (
+            select(
+                AnomalyScore.scored_at,
+                AnomalyScore.score,
+                AnomalyFactor.code,
+                Flight.public_id,
+                DetectionModel.version,
+            )
+            .join(AnomalyFactor, AnomalyFactor.id == AnomalyScore.factor_id)
+            .join(Flight, Flight.id == AnomalyScore.flight_id)
+            .join(DetectionModel, DetectionModel.id == AnomalyScore.model_id)
+            .where(
+                AnomalyScore.aircraft_id == aircraft,
+                AnomalyScore.deleted_at.is_(None),
+                AnomalyScore.scored_at >= at - CONTEXT_BEFORE,
+                AnomalyScore.scored_at <= last,
+            )
+            .order_by(AnomalyScore.scored_at)
+        )
+        rows = (await self._session.execute(statement)).all()
+        scores = [ScoreOut(at=row[0], score=float(row[1]), factor=row[2]) for row in rows]
+        nearest = min(rows, key=lambda row: abs(row[0] - at), default=None)
+        if nearest is not None and abs(nearest[0] - at) > TOLERANCE:
+            nearest = None
+        flight = nearest[3] if nearest is not None else await self._flight_at(aircraft, at)
+        return AlertContext(
+            flight_id=flight,
+            scores=scores,
+            nearest=None
+            if nearest is None
+            else ScoreOut(at=nearest[0], score=float(nearest[1]), factor=nearest[2]),
+            version=None if nearest is None else nearest[4],
+        )
+
+    async def _flight_at(self, aircraft: int, at: datetime) -> str | None:
+        """The flight of the latest report of the aircraft at or before `at`."""
+        statement = (
+            select(Flight.public_id)
+            .join(Observation, Observation.flight_id == Flight.id)
+            .where(Observation.aircraft_id == aircraft, Observation.last_contact_at <= at)
+            .order_by(Observation.last_contact_at.desc())
+            .limit(1)
+        )
+        return await self._session.scalar(statement)
 
     async def _alert_facts(self, start: datetime, end: datetime, mode: DataMode) -> list[AlertFact]:
         """The alerts of the period, and those just around it, which can match one inside."""
         statement = (
-            select(Alert.aircraft_id, Rule.code, Alert.triggered_at, MeasurementVerdict.code)
+            select(
+                Alert.aircraft_id,
+                Rule.code,
+                Alert.triggered_at,
+                MeasurementVerdict.code,
+                Alert.episode_ended_at,
+            )
             .join(Rule, Rule.id == Alert.rule_id)
             .join(Aircraft, Aircraft.id == Alert.aircraft_id)
             .outerjoin(MeasurementVerdict, MeasurementVerdict.id == Alert.verdict_id)
@@ -218,8 +336,11 @@ class AnomalyService:
         )
         return (
             select(
+                best.c.aircraft_id,
                 Aircraft.public_id.label("aircraft_public_id"),
                 Aircraft.icao24,
+                Aircraft.registration,
+                AircraftModel.code.label("aircraft_type"),
                 Flight.public_id.label("flight_public_id"),
                 best.c.scored_at,
                 best.c.score,
@@ -227,9 +348,10 @@ class AnomalyService:
             )
             .select_from(best)
             .join(Aircraft, Aircraft.id == best.c.aircraft_id)
+            .outerjoin(AircraftModel, AircraftModel.id == Aircraft.model_id)
             .join(Flight, Flight.id == best.c.flight_id)
             .join(AnomalyFactor, AnomalyFactor.id == best.c.factor_id)
             # Scores stop at 100, the errors behind them do not.
             .order_by(best.c.error.desc())
-            .limit(TOP_ANOMALIES)
+            .limit(TOP_CANDIDATES)
         )

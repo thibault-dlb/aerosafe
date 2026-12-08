@@ -8,14 +8,16 @@ import pytest
 from core.data_mode import DataMode
 from core.security import CurrentUser, RoleCode, get_current_user
 from main import app
-from routes.v1.anomalies import get_anomaly_service, get_runtime
+from routes.v1.anomalies import get_anomaly_service, get_runtime, kind_of
 from schemas.anomaly import ComparisonOut, OverlapOut, ScoreOut
 from services.anomaly.runtime import AnomalyRuntime
+from services.anomaly.service import AlertContext
 from services.replay.dependencies import DataScope, get_scope
 from tests import anomaly_support
 
 T0 = datetime(2022, 8, 10, 12, 0, tzinfo=UTC)
 FLIGHT = "01JC0000000000000000000F01"
+ALERT = "01JC0000000000000000000A01"
 SUPERVISOR = CurrentUser(id=7, public_id="01JC0000000000000000000U01", role=RoleCode.SUPERVISOR)
 USER = CurrentUser(id=8, public_id="01JC0000000000000000000U02", role=RoleCode.USER)
 
@@ -33,6 +35,13 @@ class FakeAnomalyService:
         if flight_id != FLIGHT:
             return None
         return [ScoreOut(at=T0, score=12.0, factor="SPEED")]
+
+    async def alert_context(self, alert_id: str, until: datetime | None = None):
+        self.until = until
+        if alert_id != ALERT:
+            return None
+        score = ScoreOut(at=T0, score=99.95, factor="HEADING")
+        return AlertContext(flight_id=FLIGHT, scores=[score], nearest=score, version="test-slow")
 
     async def comparison(self, start: datetime, end: datetime, mode: DataMode) -> ComparisonOut:
         self.period = (start, end, mode)
@@ -114,6 +123,44 @@ async def test_the_scores_of_a_flight(
     assert unknown.status_code == 404
 
 
+async def test_the_context_of_an_alert(client: httpx.AsyncClient) -> None:
+    body = (await client.get(f"/api/v1/anomalies/alerts/{ALERT}")).json()
+
+    assert body["flight_id"] == FLIGHT and body["threshold"] == 99.9
+    assert body["score"] == {"at": "2022-08-10T12:00:00Z", "score": 99.95, "factor": "HEADING"}
+    # The version tells which of the loaded models gave the score.
+    assert body["model"] == "SLOW"
+    assert len(body["items"]) == 1
+    unknown = await client.get("/api/v1/anomalies/alerts/01JC0000000000000000000A99")
+    assert unknown.status_code == 404
+    assert (await client.get("/api/v1/anomalies/alerts/short")).status_code == 422
+
+
+async def test_the_context_of_an_alert_stops_at_the_replayed_instant(
+    client: httpx.AsyncClient, service: FakeAnomalyService
+) -> None:
+    scoped(DataMode.REPLAY, T0)
+    await client.get(f"/api/v1/anomalies/alerts/{ALERT}?source=replay")
+    assert service.until == T0
+
+    scoped(DataMode.REPLAY, None)
+    body = (await client.get(f"/api/v1/anomalies/alerts/{ALERT}?source=replay")).json()
+    assert body["items"] == [] and body["flight_id"] is None
+
+
+def test_the_model_of_a_score_is_told_by_its_version(tmp_path: Path) -> None:
+    loaded = AnomalyRuntime(
+        anomaly_support.anomaly_model(tmp_path),
+        anomaly_support.verdict_model(tmp_path),
+        slow=anomaly_support.slow_model(tmp_path),
+    )
+
+    assert kind_of(loaded, "test-model") == "AIRLINER"
+    assert kind_of(loaded, "test-slow") == "SLOW"
+    assert kind_of(loaded, "an-older-model") is None
+    assert kind_of(loaded, None) is None
+
+
 async def test_a_replay_shows_nothing_after_its_instant(
     client: httpx.AsyncClient, service: FakeAnomalyService
 ) -> None:
@@ -169,7 +216,9 @@ async def test_a_period_must_go_forward_and_stay_short(
     assert response.status_code == 422
 
 
-@pytest.mark.parametrize("path", ["model", f"scores?flight={FLIGHT}", "comparison"])
+@pytest.mark.parametrize(
+    "path", ["model", f"scores?flight={FLIGHT}", "comparison", f"alerts/{ALERT}"]
+)
 async def test_only_a_supervisor_sees_them(client: httpx.AsyncClient, path: str) -> None:
     async def current_user() -> CurrentUser:
         return USER

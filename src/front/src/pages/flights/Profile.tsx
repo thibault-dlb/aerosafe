@@ -1,6 +1,7 @@
 import { type PointerEvent, useState } from "react";
 
 import { useTranslation } from "@/hooks/useTranslation";
+import { TimeCursor } from "@/services/TimeCursor";
 
 import styles from "./Profile.module.css";
 
@@ -22,6 +23,13 @@ export interface ProfileProps {
   unit: string;
   points: ProfilePoint[];
   gaps?: ProfileGap[];
+  /** The time axis, in milliseconds; by default the time of the first and of the last point. */
+  domain?: readonly [number, number];
+  /** Instants to mark with a thin line: those the anomaly score finds unusual. */
+  marks?: readonly number[];
+  /** The instant pointed at on a chart sharing this axis. Given with `onCursor`, the chart follows it. */
+  cursor?: number | null;
+  onCursor?: (time: number | null) => void;
 }
 
 const WIDTH = 420;
@@ -59,7 +67,7 @@ function runs(points: ProfilePoint[], gaps: ProfileGap[]): ProfilePoint[][] {
 }
 
 /** A line chart of one flight parameter over time (UC-02, step 3): read a value by pointing at the curve. */
-export default function Profile({ title, unit, points, gaps = [] }: ProfileProps) {
+export default function Profile({ title, unit, points, gaps = [], domain, marks = [], cursor = null, onCursor }: ProfileProps) {
   const { t } = useTranslation();
   const [hover, setHover] = useState<number | null>(null);
 
@@ -73,7 +81,7 @@ export default function Profile({ title, unit, points, gaps = [] }: ProfileProps
   }
 
   const times = points.map((point) => point.time);
-  const [minTime, maxTime] = [Math.min(...times), Math.max(...times)];
+  const [minTime, maxTime] = domain ?? [Math.min(...times), Math.max(...times)];
   const top = niceMax(Math.max(...points.map((point) => point.value)));
   const x = (time: number) => LEFT + ((time - minTime) / (maxTime - minTime || 1)) * (WIDTH - LEFT - RIGHT);
   const y = (value: number) => TOP + (1 - value / top) * (HEIGHT - TOP - BOTTOM);
@@ -85,14 +93,15 @@ export default function Profile({ title, unit, points, gaps = [] }: ProfileProps
     const box = event.currentTarget.getBoundingClientRect();
     if (box.width === 0) return;
     const at = ((event.clientX - box.left) / box.width) * WIDTH;
-    let nearest = 0;
-    points.forEach((point, index) => {
-      if (Math.abs(x(point.time) - at) < Math.abs(x(points[nearest].time) - at)) nearest = index;
-    });
-    setHover(nearest);
+    const time = TimeCursor.at(at, LEFT, WIDTH - RIGHT, [minTime, maxTime]);
+    if (onCursor) onCursor(time);
+    else setHover(TimeCursor.nearest(times, time, Infinity));
   }
 
-  const shown = hover === null ? null : points[hover];
+  const following = onCursor !== undefined;
+  const index = following ? (cursor === null ? null : TimeCursor.nearest(times, cursor)) : hover;
+  const shown = index === null ? null : points[index];
+  const crossAt = following ? cursor : (shown?.time ?? null);
   return (
     <figure className={styles.profile}>
       <figcaption className={styles.caption}>
@@ -109,7 +118,7 @@ export default function Profile({ title, unit, points, gaps = [] }: ProfileProps
         aria-label={t("flight.profile.label", { title })}
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         onPointerMove={onMove}
-        onPointerLeave={() => setHover(null)}
+        onPointerLeave={() => (onCursor ? onCursor(null) : setHover(null))}
       >
         {[0, 0.5, 1].map((share) => (
           <g key={share}>
@@ -129,6 +138,11 @@ export default function Profile({ title, unit, points, gaps = [] }: ProfileProps
             height={base - TOP}
           />
         ))}
+        {marks
+          .filter((time) => time >= minTime && time <= maxTime)
+          .map((time) => (
+            <path key={time} className={styles.mark} d={`M${x(time).toFixed(1)} ${TOP}V${base}`} />
+          ))}
         {segments.map((run) => (
           <g key={run[0].time}>
             <path className={styles.area} d={`${path(run)}L${x(run[run.length - 1].time).toFixed(1)} ${base}L${x(run[0].time).toFixed(1)} ${base}Z`} />
@@ -140,12 +154,8 @@ export default function Profile({ title, unit, points, gaps = [] }: ProfileProps
             {t("flight.profile.noData")}
           </text>
         )}
-        {shown && (
-          <>
-            <path className={styles.cross} d={`M${x(shown.time)} ${TOP}V${base}`} />
-            <circle className={styles.point} cx={x(shown.time)} cy={y(shown.value)} r={4} />
-          </>
-        )}
+        {crossAt !== null && <path className={styles.cross} d={`M${x(crossAt)} ${TOP}V${base}`} />}
+        {shown && <circle className={styles.point} cx={x(shown.time)} cy={y(shown.value)} r={4} />}
         <text className={styles.label} x={LEFT} y={HEIGHT - 5}>
           {clock(minTime)}
         </text>

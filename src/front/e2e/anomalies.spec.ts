@@ -27,7 +27,13 @@ const COMPARISON = {
   rules: [{ rule_code: "IA", alerts: 7, probable_errors: 1, real: 5, unsure: 1 }],
   overlap: { tolerance_seconds: 120, both: 2, ai_only: 5, rules_only: 1, rules_only_errors: 1 },
   histogram: [{ lower: 0, upper: 50, count: 1000 }],
-  top: [{ aircraft_id: "A1", icao24: "3c6444", flight_id: "F1", at: "2026-12-01T11:00:00Z", score: 99.99, factor: "HEADING" }],
+  top: [
+    { aircraft_id: "A1", icao24: "3c6444", flight_id: "F1", at: "2026-12-01T11:00:00Z", score: 99.99, factor: "HEADING", verdict: "ERROR" },
+    { aircraft_id: "A2", icao24: "406b1d", registration: "G-BTGO", aircraft_type: "P28A", flight_id: "F2", at: "2026-12-01T10:00:00Z", score: 99.98, factor: "SPEED", verdict: "REAL" },
+  ],
+  top_consistent: [
+    { aircraft_id: "A2", icao24: "406b1d", registration: "G-BTGO", aircraft_type: "P28A", flight_id: "F2", at: "2026-12-01T10:00:00Z", score: 99.98, factor: "SPEED", verdict: "REAL" },
+  ],
 };
 
 test("a Supervisor compares the rules and the model over a period", async ({ page }) => {
@@ -46,6 +52,13 @@ test("a Supervisor compares the rules and the model over a period", async ({ pag
   await expect(page.getByRole("heading", { level: 1, name: "Règles et IA" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Voir le vol de 3c6444" })).toHaveAttribute("href", "/flights/F1");
   await expect(page.getByRole("region", { name: "Le modèle" })).toContainText("Virage à 4 °/s pendant 60 s");
+
+  // The opinion of the module on the data, and the flights whose data hold together.
+  const top = page.getByRole("region", { name: "Vols les plus inhabituels" });
+  await expect(top.getByRole("row", { name: /3c6444/ })).toContainText("Erreur de mesure probable");
+  await top.getByRole("button", { name: "Données cohérentes seulement" }).click();
+  await expect(top.getByRole("link", { name: "Voir le vol de 3c6444" })).toHaveCount(0);
+  await expect(top.getByRole("link", { name: "Voir le vol de G-BTGO" })).toHaveAttribute("href", "/flights/F2");
 
   await page.getByRole("button", { name: "1 h", exact: true }).click();
   await expect.poll(() => asked.at(-1)).toBe("1");

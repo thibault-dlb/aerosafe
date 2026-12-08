@@ -53,6 +53,31 @@ describe("AnomalyService", () => {
     expect(scores.points[0].score).toBe(12);
   });
 
+  it("reads what the module saw around an alert", async () => {
+    const point = { at: "2022-08-10T12:00:00Z", score: 99.95, factor: "HEADING" };
+    const { get, anomalies } = service({ alert_id: "A/1", flight_id: "F", threshold: 99.9, score: point, model: "SLOW", items: [point] });
+
+    const context = await anomalies.alertContext("A/1");
+
+    expect(get).toHaveBeenCalledWith("/v1/anomalies/alerts/A%2F1?source=adsbfi");
+    expect(context.flightId).toBe("F");
+    expect(context.model).toBe("SLOW");
+    expect(context.score?.at).toEqual(new Date(point.at));
+    expect(context.points).toHaveLength(1);
+  });
+
+  it("reads the opinion on the data of the most unusual flights", async () => {
+    const top = { aircraft_id: "A", icao24: "abc", flight_id: "F", at: "2022-08-10T12:00:00Z", score: 100, factor: "SPEED" };
+    const { anomalies } = service({ ...COMPARISON, top: [{ ...top, verdict: "ERROR" }], top_consistent: [{ ...top, registration: "G-BTGO", aircraft_type: "P28A", verdict: "REAL" }] });
+
+    const comparison = await anomalies.comparison(24);
+
+    expect(comparison.top[0].verdict).toBe("ERROR");
+    expect(comparison.top[0].aircraftName).toBe("abc");
+    expect(comparison.topConsistent[0].aircraftName).toBe("G-BTGO");
+    expect(comparison.topConsistent[0].aircraftType).toBe("P28A");
+  });
+
   it("describes the model, or says there is none", async () => {
     const model = { version: "v1", algorithm: "a", data_from: "2022-01-01T00:00:00Z", data_to: "2022-12-31T00:00:00Z", windows: 10, metrics: {} };
     const loaded = await service({ available: true, model, slow_model: { ...model, version: "v1-slow" }, verdict_metrics: { decided: 0.9 }, threshold: 99.9, rule_active: true }).anomalies.status();

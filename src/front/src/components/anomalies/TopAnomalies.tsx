@@ -8,12 +8,20 @@ import { Formatter } from "@/services/Formatter";
 import { ScoreScale } from "@/services/ScoreScale";
 
 import styles from "./Anomalies.module.css";
+import VerdictMark from "./VerdictMark";
 
-/** The flights the model found the most unusual over the period, at their highest score. */
-export default function TopAnomalies({ anomalies }: { anomalies: Anomaly[] }) {
+export interface TopAnomaliesProps {
+  anomalies: Anomaly[];
+  /** Said when the list is empty. */
+  empty?: string;
+}
+
+/** The flights the model found the most unusual over the period, at their highest score, with
+ * what the module thinks of the data at that moment. */
+export default function TopAnomalies({ anomalies, empty }: TopAnomaliesProps) {
   const { t, language } = usePreferences();
 
-  if (anomalies.length === 0) return <p className={styles.muted}>{t("anomalies.scores.empty")}</p>;
+  if (anomalies.length === 0) return <p className={styles.muted}>{empty ?? t("anomalies.scores.empty")}</p>;
 
   return (
     <Table>
@@ -25,6 +33,7 @@ export default function TopAnomalies({ anomalies }: { anomalies: Anomaly[] }) {
             {t("anomalies.top.score")}
           </th>
           <th scope="col">{t("anomalies.top.factor")}</th>
+          <th scope="col">{t("anomalies.top.data")}</th>
           <th scope="col">{t("anomalies.top.flight")}</th>
         </tr>
       </thead>
@@ -33,14 +42,23 @@ export default function TopAnomalies({ anomalies }: { anomalies: Anomaly[] }) {
           <tr key={anomaly.flightId}>
             <td>
               <Link to={`/aircraft/${anomaly.aircraftId}`} className="mono">
-                {anomaly.icao24}
+                {anomaly.aircraftName}
               </Link>
+              {anomaly.aircraftType && (
+                <>
+                  {" "}
+                  <span className={styles.type}>{anomaly.aircraftType}</span>
+                </>
+              )}
             </td>
             <td className="mono">{Formatter.date(anomaly.at)}</td>
             <td className={`${styles.number} mono`}>{ScoreScale.column(anomaly.score, language)}</td>
             <td>{t(`factor.${anomaly.factor}` as TranslationKey)}</td>
             <td>
-              <Link to={`/flights/${anomaly.flightId}`} aria-label={t("anomalies.top.flightLabel", { aircraft: anomaly.icao24 })}>
+              <VerdictMark verdict={anomaly.verdict} />
+            </td>
+            <td>
+              <Link to={`/flights/${anomaly.flightId}`} aria-label={t("anomalies.top.flightLabel", { aircraft: anomaly.aircraftName })}>
                 {t("anomalies.top.flight")}
               </Link>
             </td>

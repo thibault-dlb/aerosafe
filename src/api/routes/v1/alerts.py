@@ -62,6 +62,13 @@ async def list_alerts(
         str | None,
         Query(pattern="^[0-9a-fA-F]{1,6}$", description="Start of the ICAO24 address"),
     ] = None,
+    doubtful: Annotated[
+        bool | None,
+        Query(
+            description="`true`: only the alerts judged a probable measurement error; "
+            "`false`: all the others, those without a verdict included"
+        ),
+    ] = None,
     start: Annotated[
         AwareDatetime | None, Query(description="Triggered at or after, with a time zone")
     ] = None,
@@ -83,6 +90,7 @@ async def list_alerts(
             status=alert_status,
             criticality=criticality,
             icao24=icao24,
+            doubtful=doubtful,
             start=start,
             end=end,
             sort=sort,

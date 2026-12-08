@@ -99,3 +99,70 @@ tbody .rule {
   margin: var(--space-4) 0 0;
   font-size: var(--text-sm);
 }
+
+/* The aircraft type, after the registration. */
+.type {
+  margin-left: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-3);
+}
+
+.sharesColumn {
+  width: 30%;
+}
+
+/* One bar per rule: consistent data, probable errors, undecided, with a gap between them. */
+.shares {
+  display: flex;
+  gap: 2px;
+  min-width: 6rem;
+  height: 0.75rem;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--color-raised);
+}
+
+.shares i {
+  display: block;
+  height: 100%;
+}
+
+.share_real {
+  background: var(--verdict-real);
+}
+
+.share_errors {
+  background: var(--verdict-error);
+}
+
+.share_unsure {
+  background: var(--verdict-unsure);
+}
+
+.notJudged {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* The choice of a model, above its card. */
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+/* Which aircraft the model shown reads. */
+.scope {
+  max-width: 65ch;
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

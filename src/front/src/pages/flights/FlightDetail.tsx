@@ -15,12 +15,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { usePreferences } from "@/hooks/usePreferences";
 import type { TranslationKey } from "@/i18n/fr";
 import type { Observation } from "@/models/Aircraft";
-import type { FlightScores } from "@/models/Anomaly";
+import type { FlightScores, ScorePoint } from "@/models/Anomaly";
 import type { FlightDetail as Flight } from "@/models/Flight";
 import type { AircraftService } from "@/services/AircraftService";
 import { AnomalyService } from "@/services/AnomalyService";
 import { ArchivedAircraftService } from "@/services/ArchivedAircraftService";
 import { Formatter } from "@/services/Formatter";
+import { ScoreScale } from "@/services/ScoreScale";
+import { TimeCursor } from "@/services/TimeCursor";
 import type { MapPosition } from "@/services/MapService";
 import type { UnitSystem } from "@/services/UnitService";
 import { Units } from "@/services/Units";
@@ -47,6 +49,19 @@ function profile(points: Observation[], read: (point: Observation) => number | n
   });
 }
 
+/**
+ * Where the aircraft was at each unusual moment: the report nearest it with a position, if one is
+ * close enough. Its label says when, the score and what stood out.
+ */
+function placesOf(moments: ScorePoint[], trajectory: Observation[], label: (moment: ScorePoint) => string): MapPosition[] {
+  const located = trajectory.filter((point) => point.latitude !== null && point.longitude !== null);
+  const times = located.map((point) => point.lastContactAt.getTime());
+  return moments.flatMap((moment) => {
+    const index = TimeCursor.nearest(times, moment.at.getTime());
+    return index === null ? [] : [{ ...toPosition(located[index]), label: label(moment) }];
+  });
+}
+
 function altitudeUnit(units: UnitSystem): string {
   return Units.altitude(0, units).unit;
 }
@@ -62,7 +77,7 @@ export interface FlightDetailProps {
 
 /** UC-02: the trajectory of a flight on the map, its profiles and its statistics. */
 export default function FlightDetail({ service, anomalyService }: FlightDetailProps) {
-  const { t, units } = usePreferences();
+  const { t, units, language } = usePreferences();
   const { flightId = "" } = useParams();
   const api = useMemo(() => service ?? new ArchivedAircraftService(), [service]);
   const [flight, setFlight] = useState<Flight | null>(null);
@@ -120,6 +135,28 @@ export default function FlightDetail({ service, anomalyService }: FlightDetailPr
     () => (flight ? flight.gaps.map((gap) => ({ start: gap.start.getTime(), end: gap.end.getTime() })) : []),
     [flight],
   );
+  // The instant pointed at on one of the charts, shown on all of them.
+  const [cursor, setCursor] = useState<number | null>(null);
+  const scored = scores !== null && scores.points.length > 0;
+  // The moments the model finds unusual, marked on the profiles and on the map.
+  const unusual = useMemo(
+    () => (scores && scores.threshold !== null ? scores.points.filter((point) => point.score >= (scores.threshold as number)) : []),
+    [scores],
+  );
+  const marks = useMemo(
+    () =>
+      flight
+        ? placesOf(unusual, flight.trajectory, (moment) =>
+            t("flight.scores.reading", {
+              time: moment.at.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+              score: ScoreScale.format(moment.score, language),
+              factor: t(`factor.${moment.factor}` as TranslationKey),
+            }),
+          )
+        : [],
+    [flight, unusual, t, language],
+  );
+  const markTimes = useMemo(() => unusual.map((point) => point.at.getTime()), [unusual]);
 
   const title = <h1 className={styles.title}>{t("flight.title")}</h1>;
 
@@ -143,6 +180,9 @@ export default function FlightDetail({ service, anomalyService }: FlightDetailPr
   }
 
   const stats = flight.statistics;
+  // One time axis for the profiles and the score: from the first report to the last one.
+  const reported = flight.trajectory.map((point) => point.lastContactAt.getTime());
+  const axis: [number, number] | undefined = reported.length > 1 ? [Math.min(...reported), Math.max(...reported)] : undefined;
   const aircraftName = flight.registration ?? flight.icao24.toUpperCase();
   const unknown = t("flight.unknownAirport");
   return (
@@ -216,38 +256,48 @@ export default function FlightDetail({ service, anomalyService }: FlightDetailPr
 
       <Panel title={t("flight.trajectory")}>
         {segments.length > 0 ? (
-          <AircraftMap aircraft={current} trajectory={segments} size="large" label={t("map.label", { count: current.length })} />
+          <AircraftMap aircraft={current} trajectory={segments} marks={marks} size="large" label={t("map.label", { count: current.length })} />
         ) : (
           <EmptyState kind="flights" title={t("flight.trajectory")}>
             {t("flight.noPosition")}
           </EmptyState>
         )}
+        {marks.length > 0 && (
+          <p className={styles.legend}>
+            <i className={styles.legendDot} aria-hidden="true" />
+            {t("flight.scores.onMap", { count: marks.length })}
+          </p>
+        )}
       </Panel>
 
       <Panel title={t("flight.profiles")}>
-        <p className={styles.hint}>{t("flight.profile.hint")}</p>
+        <p className={styles.hint}>{t(scored ? "flight.profile.hintScored" : "flight.profile.hint")}</p>
         <div className={styles.profiles}>
           <Profile
             title={t("flight.profile.altitude")}
             unit={altitudeUnit(units)}
             points={profile(flight.trajectory, (p) => p.altitude, (value) => Units.altitude(value, units).value)}
             gaps={gaps}
+            {...(scored && { domain: axis, marks: markTimes, cursor, onCursor: setCursor })}
           />
           <Profile
             title={t("flight.profile.speed")}
             unit={speedUnit(units)}
             points={profile(flight.trajectory, (p) => p.speed, (value) => Units.speed(value, units).value)}
             gaps={gaps}
+            {...(scored && { domain: axis, marks: markTimes, cursor, onCursor: setCursor })}
           />
         </div>
+        {scored && (
+          <section className={styles.score} aria-labelledby="flight-score-title">
+            <h3 id="flight-score-title" className={styles.scoreTitle}>
+              {t("flight.scores.title")}
+            </h3>
+            <p className={styles.hint}>{t("flight.scores.hint")}</p>
+            <ScoreChart points={scores.points} threshold={scores.threshold} domain={axis} cursor={cursor} onCursor={setCursor} />
+          </section>
+        )}
       </Panel>
-
-      {scores && scores.points.length > 0 && (
-        <Panel title={t("flight.scores.title")}>
-          <p className={styles.hint}>{t("flight.scores.hint")}</p>
-          <ScoreChart points={scores.points} threshold={scores.threshold} />
-        </Panel>
-      )}
     </main>
   );
 }

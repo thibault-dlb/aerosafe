@@ -82,3 +82,16 @@
   padding-left: var(--space-5);
   overflow-y: auto;
 }
+
+/* The instant of the alert. */
+.mark {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 1;
+}
+
+.markLabel {
+  fill: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}

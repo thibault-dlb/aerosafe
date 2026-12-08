@@ -1,0 +1,39 @@
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.mark i {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
+.REAL i {
+  background: var(--verdict-real);
+}
+
+/* A diamond: the doubt also shows without colour. */
+.ERROR i {
+  border-radius: 1px;
+  background: var(--verdict-error);
+  transform: rotate(45deg);
+}
+
+.ERROR {
+  color: var(--verdict-error);
+}
+
+.UNSURE i {
+  border: 2px solid var(--verdict-unsure);
+  background: transparent;
+}
+
+.none {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

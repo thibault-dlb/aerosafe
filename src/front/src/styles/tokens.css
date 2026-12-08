@@ -90,4 +90,10 @@
   --rule-4: #d9684a;
   --rule-5: #4f8fe8;
   --rule-ia: #d6589f;
+
+  /* What the AI module thinks of the data behind an alert. Always shown with its words: the
+     undecided one is a neutral grey, told from the others by colour blind eyes too. */
+  --verdict-real: var(--color-data);
+  --verdict-error: var(--color-warning);
+  --verdict-unsure: #7d705f;
 }

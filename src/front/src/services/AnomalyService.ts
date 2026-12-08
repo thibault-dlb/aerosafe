@@ -1,4 +1,6 @@
 import {
+  AlertContext,
+  type AlertContextJson,
   AnomalyStatus,
   type AnomalyStatusJson,
   Comparison,
@@ -27,6 +29,14 @@ export class AnomalyService {
   async comparison(hours: number): Promise<Comparison> {
     const query = this.modes.withSource(`?hours=${hours}`);
     return Comparison.fromJson(await this.client.get<ComparisonJson>(`/v1/anomalies/comparison${query}`));
+  }
+
+  /** The flight of an alert and the scores of its aircraft around it. */
+  async alertContext(alertId: string): Promise<AlertContext> {
+    const query = this.modes.withSource("");
+    return AlertContext.fromJson(
+      await this.client.get<AlertContextJson>(`/v1/anomalies/alerts/${encodeURIComponent(alertId)}${query}`),
+    );
   }
 
   async flightScores(flightId: string): Promise<FlightScores> {

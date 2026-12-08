@@ -24,6 +24,7 @@ from models import (
     Observation,
     Rule,
 )
+from services.alerts.service import AlertFilters, AlertService
 from services.anomaly.judge import AlertReviewer
 from services.anomaly.runtime import AnomalyRuntime
 from services.anomaly.service import AnomalyService
@@ -196,11 +197,62 @@ async def test_the_comparison_counts_the_alerts_and_the_scores(
     icao24s = [item.icao24 for item in comparison.top]
     assert icao24s.index(turning) < icao24s.index(straight)
     assert icao24s.count(turning) == 1
+    # The opinion on the data of the alert of IA at that moment; none without such an alert.
+    verdicts = {item.icao24: item.verdict for item in comparison.top}
+    assert verdicts[turning] == "REAL" and verdicts[straight] is None
+    consistent = [item.icao24 for item in comparison.top_consistent]
+    assert turning in consistent and straight not in consistent
 
     top = next(item for item in comparison.top if item.icao24 == turning)
     [point] = await service.flight_scores(top.flight_id)
     assert point.factor == "HEADING"
     assert await service.flight_scores("01JC0000000000000000000000") is None
+
+
+async def test_the_context_of_an_alert_gives_its_flight_and_the_scores_around_it(
+    session: AsyncSession, module: AnomalyRuntime
+) -> None:
+    aircraft = secrets.token_hex(3)
+    await save(session, flight(aircraft, turn_rate=6.0))
+    await module.engine(session).evaluate(NOW)
+    service = AnomalyService(session)
+    alerts = await alerts_of(session, aircraft)
+    [flight_id] = {
+        item.flight_id
+        for item in (await service.comparison(NOW - timedelta(hours=1), NOW, DataMode.OPENSKY)).top
+        if item.icao24 == aircraft
+    }
+
+    context = await service.alert_context(alerts["IA"][0].public_id)
+
+    assert context is not None and context.flight_id == flight_id
+    assert context.nearest is not None and context.nearest.score > 99.9
+    assert context.version == "test-model"
+    assert [score.at for score in context.scores] == [NOW]
+    # Whatever its rule.
+    other = await service.alert_context(alerts["R5"][0].public_id)
+    assert other is not None and other.flight_id == flight_id
+    # Before the score, as in a replay: the flight is still known from its reports.
+    earlier = await service.alert_context(alerts["IA"][0].public_id, NOW - timedelta(seconds=1))
+    assert earlier is not None and earlier.scores == [] and earlier.nearest is None
+    assert earlier.flight_id == flight_id
+    assert await service.alert_context("01JC0000000000000000000A99") is None
+
+
+async def test_the_alerts_can_leave_out_the_doubtful_measurements(
+    session: AsyncSession, module: AnomalyRuntime
+) -> None:
+    aircraft = secrets.token_hex(3)
+    await save(session, flight(aircraft, turn_rate=6.0))
+    await module.engine(session).evaluate(NOW)
+    alerts = AlertService(session)
+
+    doubtful = await alerts.search(AlertFilters(icao24=aircraft, doubtful=True))
+    others = await alerts.search(AlertFilters(icao24=aircraft, doubtful=False))
+    every = await alerts.search(AlertFilters(icao24=aircraft))
+
+    assert doubtful.total == 0
+    assert others.total == every.total >= 2
 
 
 async def test_the_reader_can_keep_one_report_every_few_seconds(session: AsyncSession) -> None:

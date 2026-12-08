@@ -27,6 +27,8 @@ export interface MapColors {
   grid: string;
   rings: string;
   text: string;
+  /** The moments the anomaly score finds unusual, in the colour of the rule IA. */
+  ai: string;
 }
 
 /** What decides the colour of a marker: its altitude, or the alert it carries. */
@@ -62,6 +64,7 @@ export class MapTheme {
     grid: "#3a2c0e",
     rings: "#7a5d1c",
     text: "#c2a560",
+    ai: "#d6589f",
   };
 
   private static readonly TOKENS: Record<keyof MapColors, string> = {
@@ -80,6 +83,7 @@ export class MapTheme {
     grid: "--basemap-grid",
     rings: "--basemap-rings",
     text: "--basemap-text",
+    ai: "--rule-ia",
   };
 
   constructor(private readonly root: HTMLElement = document.documentElement) {}
@@ -105,6 +109,7 @@ export class MapTheme {
       grid: read("grid"),
       rings: read("rings"),
       text: read("text"),
+      ai: read("ai"),
     };
   }
 

@@ -178,6 +178,15 @@ describe("FlightDetail anomaly score", () => {
     expect(scores).toHaveBeenCalledWith(ID);
   });
 
+  it("puts the score with the profiles and marks its unusual moments on the map", async () => {
+    renderFor("SUPERVISOR", async () => new FlightScores(99.9, [new ScorePoint(new Date(T0), 12, "SPEED"), new ScorePoint(new Date(T0 + 30_000), 99.95, "HEADING")]));
+
+    const score = await screen.findByRole("region", { name: "Note d'anomalie" });
+    expect(screen.getByRole("region", { name: "Profils" })).toContainElement(score);
+    expect(screen.getByText("Points sur la trajectoire : moments où la note de l'IA dépasse le seuil (1)")).toBeInTheDocument();
+    expect(screen.getByText(/le même instant se lit sur les trois/)).toBeInTheDocument();
+  });
+
   it("does not ask for it for a User", async () => {
     const scores = renderFor("USER", async () => SCORES);
 

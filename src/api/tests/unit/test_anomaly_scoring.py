@@ -325,22 +325,27 @@ def test_alerts_of_the_same_aircraft_close_in_time_are_the_same_situation() -> N
 
 
 async def test_the_comparison_gathers_the_period() -> None:
-    top = SimpleNamespace(
-        aircraft_public_id="a",
-        icao24="3c6444",
-        flight_public_id="f",
-        scored_at=NOW,
-        score=99.97,
-        factor="HEADING",
-    )
+    def top(aircraft: int, score: float) -> SimpleNamespace:
+        return SimpleNamespace(
+            aircraft_id=aircraft,
+            aircraft_public_id=f"a{aircraft}",
+            icao24="3c6444",
+            registration="G-BTGO" if aircraft == 1 else None,
+            aircraft_type="P28A" if aircraft == 1 else None,
+            flight_public_id=f"f{aircraft}",
+            scored_at=NOW,
+            score=score,
+            factor="HEADING",
+        )
+
     session = MagicMock()
     session.execute = AsyncMock(
         side_effect=[
             result([SimpleNamespace(threshold=99.9, is_active=True)]),
-            result([(1, "IA", NOW, None)]),
+            result([(1, "IA", NOW, "REAL", None)]),
             # Aircraft, bin and number of scores.
             result([(1, 0, 60), (2, 0, 40), (3, 4, 15), (4, 4, 5)]),
-            result([top]),
+            result([top(2, 100.0), top(1, 99.97)]),
         ]
     )
 
@@ -351,8 +356,27 @@ async def test_the_comparison_gathers_the_period() -> None:
     assert comparison.threshold == 99.9
     assert (comparison.scored_windows, comparison.scored_aircraft) == (120, 4)
     assert [item.count for item in comparison.histogram] == [100, 0, 0, 0, 20]
-    assert comparison.top[0].score == 99.97
+    assert [item.score for item in comparison.top] == [100.0, 99.97]
+    assert [item.verdict for item in comparison.top] == [None, "REAL"]
+    [consistent] = comparison.top_consistent
+    assert (consistent.registration, consistent.aircraft_type) == ("G-BTGO", "P28A")
     assert comparison.overlap.ai_only == 1
+
+
+def test_the_verdict_of_a_moment_is_the_one_of_the_latest_alert_covering_it() -> None:
+    def fact(minutes: int, verdict: str, ended: int | None) -> AlertFact:
+        ended_at = None if ended is None else NOW + timedelta(minutes=ended)
+        return AlertFact(1, "IA", NOW + timedelta(minutes=minutes), verdict, ended_at)
+
+    alerts = [fact(0, "ERROR", 10), fact(5, "REAL", None)]
+
+    assert AnomalyService.verdict_at(alerts, NOW + timedelta(minutes=1)) == "ERROR"
+    assert AnomalyService.verdict_at(alerts, NOW + timedelta(minutes=8)) == "REAL"
+    # Two minutes on either side of an episode still count as the same situation.
+    assert AnomalyService.verdict_at(alerts, NOW - timedelta(minutes=2)) == "ERROR"
+    assert AnomalyService.verdict_at(alerts, NOW - timedelta(minutes=3)) is None
+    assert AnomalyService.verdict_at([fact(0, "ERROR", 1)], NOW + timedelta(minutes=4)) is None
+    assert AnomalyService.verdict_at([], NOW) is None
 
 
 async def test_the_scores_of_a_flight_stop_at_the_given_instant() -> None:

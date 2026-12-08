@@ -36,6 +36,8 @@ export default function Anomalies({ service }: AnomaliesProps) {
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [loading, setLoading] = useState(true);
+  // The most unusual flights, or only those whose data the module finds consistent.
+  const [consistentOnly, setConsistentOnly] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -133,7 +135,19 @@ export default function Anomalies({ service }: AnomaliesProps) {
           </div>
 
           <Panel title={t("anomalies.top.title")}>
-            <TopAnomalies anomalies={comparison.top} />
+            <div className={styles.topChoice} role="group" aria-label={t("anomalies.top.choice")}>
+              <Chip pressed={!consistentOnly} onClick={() => setConsistentOnly(false)}>
+                {t("anomalies.top.all")}
+              </Chip>
+              <Chip pressed={consistentOnly} onClick={() => setConsistentOnly(true)}>
+                {t("anomalies.top.consistent")}
+              </Chip>
+            </div>
+            <p className={styles.topHint}>{t(consistentOnly ? "anomalies.top.consistentHint" : "anomalies.top.allHint")}</p>
+            <TopAnomalies
+              anomalies={consistentOnly ? comparison.topConsistent : comparison.top}
+              empty={consistentOnly ? t("anomalies.top.consistentEmpty") : undefined}
+            />
           </Panel>
           <div className={styles.columns}>
             <Panel title={t("anomalies.rules.title")}>

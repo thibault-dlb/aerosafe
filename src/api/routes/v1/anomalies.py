@@ -1,13 +1,14 @@
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import AwareDatetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
 from core.security import CurrentUser, RoleCode, require_role
 from schemas.anomaly import (
+    AlertContextOut,
     AnomalyStatusOut,
     ComparisonOut,
     DetectionModelOut,
@@ -85,6 +86,45 @@ async def flight_scores(
     if scores is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Flight not found")
     return FlightScoresOut(flight_id=flight, threshold=threshold, items=scores)
+
+
+@router.get("/alerts/{alert_id}", summary="What the AI module saw around an alert")
+async def alert_context(
+    alert_id: Annotated[str, Path(min_length=26, max_length=26, description="ULID of the alert")],
+    service: Service,
+    loaded: Runtime,
+    _supervisor: Supervisor,
+    scope: Scope,
+) -> AlertContextOut:
+    """The flight of the alert and the scores of its aircraft around it, whatever its rule.
+    With `source=replay`, up to the simulated instant."""
+    threshold, _ = await service.rule()
+    if scope.nothing_to_show:
+        return AlertContextOut(
+            alert_id=alert_id, flight_id=None, threshold=threshold, score=None, model=None, items=[]
+        )
+    context = await service.alert_context(alert_id, scope.at)
+    if context is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found")
+    return AlertContextOut(
+        alert_id=alert_id,
+        flight_id=context.flight_id,
+        threshold=threshold,
+        score=context.nearest,
+        model=kind_of(loaded, context.version),
+        items=context.scores,
+    )
+
+
+def kind_of(loaded: AnomalyRuntime, version: str | None) -> Literal["AIRLINER", "SLOW"] | None:
+    """Which of the loaded models has this version; `None` for an older one."""
+    if version is None:
+        return None
+    if loaded.slow is not None and loaded.slow.card.version == version:
+        return "SLOW"
+    if loaded.model is not None and loaded.model.card.version == version:
+        return "AIRLINER"
+    return None
 
 
 @router.get("/comparison", summary="Compare the rules and the model over a period")

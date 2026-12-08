@@ -17,13 +17,21 @@ const MODEL = new DetectionModel("2026-12-07-10x30", "mean of two detectors", ne
   detection: [{ kind: "turn", amount: 4, seconds: 60, model: 0.97, rules_r3_r5: 0 }],
 });
 
-const SLOW = new DetectionModel("2026-12-08-slow-10x30", "mean of two detectors, slow aircraft", new Date("2026-12-07T00:00:00Z"), new Date("2026-12-08T00:00:00Z"), 120000, {
+const SLOW = new DetectionModel("2026-12-08-slow-10x30", "mean of probabilistic forecaster 6 + robust z-score, slow aircraft", new Date("2026-12-07T00:00:00Z"), new Date("2026-12-08T00:00:00Z"), 120000, {
   mean_detection: { model: 0.34, rules_r3_r5: 0.29 },
+  detection: [{ kind: "descent", amount: 10, seconds: 30, model: 0.6, rules_r3_r5: 0.4 }],
   windows_above: 0.0005,
   windows_above_with_the_airliner_model: 0.21,
 });
 
-const STATUS = new AnomalyStatus(true, MODEL, { decided: 0.9, accuracy_when_decided: 0.99 }, 99.9, true, SLOW);
+const STATUS = new AnomalyStatus(
+  true,
+  MODEL,
+  { decided: 0.9, accuracy_when_decided: 0.99, slow_aircraft: { decided: 0.85, accuracy_when_decided: 0.97 } },
+  99.9,
+  true,
+  SLOW,
+);
 
 const COMPARISON = new Comparison(
   new Date(T0.getTime() - 86400_000),
@@ -45,7 +53,11 @@ const COMPARISON = new Comparison(
     { lower: 0, upper: 50, count: 900 },
     { lower: 99.9, upper: 100, count: 100 },
   ],
-  [new Anomaly("A1", "3c6444", "F1", T0, 99.995, "HEADING")],
+  [
+    new Anomaly("A1", "3c6444", "F1", T0, 99.995, "HEADING", null, null, "ERROR"),
+    new Anomaly("A2", "406b1d", "F2", T0, 99.99, "SPEED", "G-BTGO", "P28A", "REAL"),
+  ],
+  [new Anomaly("A2", "406b1d", "F2", T0, 99.99, "SPEED", "G-BTGO", "P28A", "REAL")],
 );
 
 const EMPTY = new Comparison(COMPARISON.start, T0, 99.9, 0, 0, [], 120, 0, 0, 0, 0, [], []);
@@ -68,7 +80,7 @@ describe("Anomalies", () => {
     const rules = screen.getByRole("region", { name: "Alertes par règle" });
     expect(within(rules).getByRole("row", { name: /R3 · Variation d'altitude 3 1 2 0/ })).toBeInTheDocument();
     // The module gives no opinion on a delay rule.
-    expect(within(rules).getByRole("row", { name: /R1 · Contact perdu 4 – – –/ })).toBeInTheDocument();
+    expect(within(rules).getByRole("row", { name: /R1 · Contact perdu 4 sans avis – – –/ })).toBeInTheDocument();
     expect(screen.getByText("au-dessus du seuil")).toBeInTheDocument();
   });
 
@@ -77,10 +89,29 @@ describe("Anomalies", () => {
 
     const model = await screen.findByRole("region", { name: "Le modèle" });
     expect(within(model).getByRole("row", { name: /Virage à 4 °\/s pendant 60 s 97\s?% 0\s?%/ })).toBeInTheDocument();
+    // A method it cannot put in words is shown as it is.
     expect(model).toHaveTextContent("mean of two detectors");
     expect(model).toHaveTextContent(/se prononce dans 90\s?% des cas/);
-    expect(model).toHaveTextContent(/0,05\s?% de leurs situations ordinaires dépassent le seuil, contre 21\s?%/);
-    expect(model).toHaveTextContent(/à nombre égal de fausses alertes : IA 34\s?%, règles R3 à R5 29\s?%/);
+
+    // The slow aircraft: the same card, with their own figures.
+    fireEvent.click(within(model).getByRole("button", { name: "Avions lents" }));
+    expect(within(model).getByRole("button", { name: "Avions lents" })).toHaveAttribute("aria-pressed", "true");
+    expect(model).toHaveTextContent(/Moyenne de : un réseau de neurones qui prévoit les 60 dernières secondes ; l'écart de statistiques simples/);
+    expect(model).toHaveTextContent(/0,05\s?%, contre 21\s?% avec le modèle des avions de ligne/);
+    expect(within(model).getByRole("row", { name: /Moyenne 34\s?% 29\s?%/ })).toBeInTheDocument();
+    expect(model).toHaveTextContent(/se prononce dans 85\s?% des cas/);
+  });
+
+  it("says what the module thinks of the data of the most unusual flights", async () => {
+    renderPage();
+
+    const top = await screen.findByRole("region", { name: "Vols les plus inhabituels" });
+    expect(within(top).getByRole("row", { name: /3c6444 .* Erreur de mesure probable/ })).toBeInTheDocument();
+    expect(within(top).getByRole("row", { name: /G-BTGO P28A .* Données cohérentes/ })).toBeInTheDocument();
+
+    fireEvent.click(within(top).getByRole("button", { name: "Données cohérentes seulement" }));
+    expect(within(top).queryByRole("link", { name: "Voir le vol de 3c6444" })).not.toBeInTheDocument();
+    expect(within(top).getByRole("link", { name: "Voir le vol de G-BTGO" })).toHaveAttribute("href", "/flights/F2");
   });
 
   it("asks again for another period or on demand", async () => {
