@@ -57,6 +57,27 @@ describe("DeadReckoning", () => {
     expect(later.age).toBe(10 * DeadReckoning.SILENT_MS);
   });
 
+  it("carries an aircraft near the ground for a landing run only, and fades it as late as the others", () => {
+    // TC-RDN on 2026-12-08: last heard at -61 m (barometric) and 67 m/s, a few seconds before it
+    // touched down at Orly; a minute later it was taxiing.
+    const landing = DeadReckoning.motion(48.7275, 2.4023, 254, 67, false, 0, -61);
+    const cruising = DeadReckoning.motion(48.7275, 2.4023, 254, 67, false, 0, 3000);
+
+    const run = DeadReckoning.at(landing, DeadReckoning.LOW_CARRY_MS);
+    const later = DeadReckoning.at(landing, 75_000);
+    const metres = (estimate: { x: number; y: number }) =>
+      Math.hypot(estimate.x - landing.x, estimate.y - landing.y) * 2 * Math.PI * Mercator.EARTH_RADIUS * Math.cos(48.7275 * Mercator.RADIANS);
+
+    expect(later.x).toBe(run.x);
+    expect(metres(later)).toBeCloseTo(67 * 20, -1);
+    expect(later.silent).toBe(false);
+    expect(DeadReckoning.at(landing, DeadReckoning.SILENT_MS + 1).silent).toBe(true);
+    // Higher up, the same report is carried for the whole 90 seconds.
+    expect(metres(DeadReckoning.at(cruising, 75_000))).toBeCloseTo(67 * 75, -1);
+    // Without an altitude, as before.
+    expect(DeadReckoning.motion(48, 2, 0, 250, false, 0).carryMs).toBe(DeadReckoning.SILENT_MS);
+  });
+
   it("never goes back before the report", () => {
     const motion = DeadReckoning.motion(48, 2, 0, 250, false, 10_000);
 
