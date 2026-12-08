@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.data_mode import DataMode
 from models import AnomalyFactor, AnomalyScore, DetectionModel
 from services.anomaly.features import WindowBuilder, Windows
-from services.anomaly.model import AnomalyModel
+from services.anomaly.model import AnomalyModel, Assessment
 from services.anomaly.tracks import TrackReader
 from services.rules.base import AircraftSnapshot
 
@@ -53,12 +53,17 @@ class AnomalyScorer:
         model: AnomalyModel,
         throttle: ScoringThrottle,
         reader: TrackReader | None = None,
+        slow: AnomalyModel | None = None,
     ) -> None:
+        """`model` scores the aircraft that fly like airliners, `slow` the others. Without
+        `slow`, those are not scored."""
         self._session = session
         self._model = model
+        self._slow = slow
         self._throttle = throttle
         self._reader = reader or TrackReader(session)
         self._builder = WindowBuilder(model.spec)
+        self._slow_builder = None if slow is None else WindowBuilder(slow.spec)
 
     async def annotate(
         self, snapshots: list[AircraftSnapshot], mode: DataMode
@@ -76,15 +81,9 @@ class AnomalyScorer:
         scored, windows = await self._windows(due, mode)
         if not scored:
             return snapshots
-        assessments = dict(
-            zip(
-                (snapshot.aircraft_id for snapshot, _ in scored),
-                self._model.assess(Windows.concatenate(windows)),
-                strict=True,
-            )
-        )
+        assessments = self._assess(scored, windows)
         await self._store(scored, assessments)
-        for snapshot, at in scored:
+        for snapshot, at, _ in scored:
             self._throttle.mark(mode, snapshot.aircraft_id, at)
         return [
             replace(snapshot, anomaly=assessments[snapshot.aircraft_id])
@@ -93,11 +92,22 @@ class AnomalyScorer:
             for snapshot in snapshots
         ]
 
+    @staticmethod
+    def _assess(scored: list[tuple], windows: list[Windows]) -> dict[int, Assessment]:
+        """The assessment of each aircraft, by the model it goes to."""
+        assessments = {}
+        for model in dict.fromkeys(model for _, _, model in scored):
+            mine = [index for index, (_, _, chosen) in enumerate(scored) if chosen is model]
+            given = model.assess(Windows.concatenate([windows[index] for index in mine]))
+            for index, assessment in zip(mine, given, strict=True):
+                assessments[scored[index][0].aircraft_id] = assessment
+        return assessments
+
     async def _windows(
         self, due: list[AircraftSnapshot], mode: DataMode
-    ) -> tuple[list[tuple[AircraftSnapshot, datetime]], list[Windows]]:
+    ) -> tuple[list[tuple[AircraftSnapshot, datetime, AnomalyModel]], list[Windows]]:
         """The window that ends at the latest report of each aircraft that has enough of them,
-        among the aircraft the model knows."""
+        and the model that reads it."""
         spec = self._model.spec
         instants = [snapshot.latest.last_contact_at for snapshot in due]
         span = timedelta(seconds=spec.duration_seconds + spec.max_gap_seconds)
@@ -121,18 +131,27 @@ class AnomalyScorer:
             if not window.valid[0]:
                 continue
             at = datetime.fromtimestamp(usable[-1], UTC)
-            if not self._model.covers(window)[0]:
-                # No point in reading this aircraft again before the next period.
-                self._throttle.mark(mode, snapshot.aircraft_id, at)
-                continue
-            scored.append((snapshot, at))
+            model = self._model
+            if not model.fast(window, model.spec.step_seconds)[0]:
+                if self._slow is None:
+                    # No point in reading this aircraft again before the next period.
+                    self._throttle.mark(mode, snapshot.aircraft_id, at)
+                    continue
+                model = self._slow
+                window = self._slow_builder.build(track, np.array([usable[-1]]))
+            scored.append((snapshot, at, model))
             windows.append(window)
         return scored, windows
 
     async def _store(
-        self, scored: list[tuple[AircraftSnapshot, datetime]], assessments: dict
+        self,
+        scored: list[tuple[AircraftSnapshot, datetime, AnomalyModel]],
+        assessments: dict,
     ) -> None:
-        model_id = await self._model_id()
+        model_ids = {
+            model: await self._model_id(model)
+            for model in dict.fromkeys(model for _, _, model in scored)
+        }
         factors = dict(
             (await self._session.execute(select(AnomalyFactor.code, AnomalyFactor.id))).all()
         )
@@ -140,7 +159,7 @@ class AnomalyScorer:
             {
                 "aircraft_id": snapshot.aircraft_id,
                 "flight_id": snapshot.latest.flight_id,
-                "model_id": model_id,
+                "model_id": model_ids[model],
                 "factor_id": factors[assessments[snapshot.aircraft_id].factor],
                 "scored_at": at,
                 "score": Decimal(f"{assessments[snapshot.aircraft_id].score:.3f}"),
@@ -148,7 +167,7 @@ class AnomalyScorer:
                     f"{min(assessments[snapshot.aircraft_id].error, MAX_STORED_ERROR):.6f}"
                 ),
             }
-            for snapshot, at in scored
+            for snapshot, at, model in scored
         ]
         # The same window can be asked twice, after a restart of the API.
         statement = insert(AnomalyScore).on_conflict_do_nothing(
@@ -157,9 +176,9 @@ class AnomalyScorer:
         )
         await self._session.execute(statement, rows)
 
-    async def _model_id(self) -> int:
-        """The row of `MODELE_DETECTION` of the loaded model, created the first time."""
-        card = self._model.card
+    async def _model_id(self, model: AnomalyModel) -> int:
+        """The row of `MODELE_DETECTION` of a loaded model, created the first time."""
+        card = model.card
         await self._session.execute(
             insert(DetectionModel)
             .values(

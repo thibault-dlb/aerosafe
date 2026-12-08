@@ -61,7 +61,9 @@ async def client(
     service: FakeAnomalyService, tmp_path: Path
 ) -> AsyncGenerator[httpx.AsyncClient, None]:
     loaded = AnomalyRuntime(
-        anomaly_support.anomaly_model(tmp_path), anomaly_support.verdict_model(tmp_path)
+        anomaly_support.anomaly_model(tmp_path),
+        anomaly_support.verdict_model(tmp_path),
+        slow=anomaly_support.slow_model(tmp_path),
     )
 
     async def current_user() -> CurrentUser:
@@ -85,6 +87,7 @@ async def test_the_model_is_described(client: httpx.AsyncClient) -> None:
 
     assert body["available"] and body["rule_active"] and body["threshold"] == 99.9
     assert body["model"]["version"] == "test-model"
+    assert body["slow_model"]["version"] == "test-slow"
     assert body["model"]["metrics"] == {"mean_detection": 0.5}
     assert body["verdict_metrics"] == {"accuracy": 1.0}
 
@@ -95,6 +98,7 @@ async def test_without_a_model_the_status_says_so(client: httpx.AsyncClient) -> 
     body = (await client.get("/api/v1/anomalies/model")).json()
 
     assert not body["available"] and body["model"] is None and body["verdict_metrics"] is None
+    assert body["slow_model"] is None
 
 
 async def test_the_scores_of_a_flight(

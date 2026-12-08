@@ -55,10 +55,12 @@ describe("AnomalyService", () => {
 
   it("describes the model, or says there is none", async () => {
     const model = { version: "v1", algorithm: "a", data_from: "2022-01-01T00:00:00Z", data_to: "2022-12-31T00:00:00Z", windows: 10, metrics: {} };
-    const loaded = await service({ available: true, model, verdict_metrics: { decided: 0.9 }, threshold: 99.9, rule_active: true }).anomalies.status();
+    const loaded = await service({ available: true, model, slow_model: { ...model, version: "v1-slow" }, verdict_metrics: { decided: 0.9 }, threshold: 99.9, rule_active: true }).anomalies.status();
     const none = await service({ available: false, model: null, verdict_metrics: null, threshold: null, rule_active: false }).anomalies.status();
 
     expect(loaded.model?.dataFrom.getUTCFullYear()).toBe(2022);
+    expect(loaded.slowModel?.version).toBe("v1-slow");
+    expect(none.slowModel).toBeNull();
     expect(loaded.verdictMetrics?.decided).toBe(0.9);
     expect(none.model).toBeNull();
   });

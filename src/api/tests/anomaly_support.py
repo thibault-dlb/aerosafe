@@ -67,15 +67,24 @@ def verdict_arrays() -> dict[str, np.ndarray]:
     }
 
 
-def trained_directory(directory: Path) -> Path:
+def trained_directory(directory: Path, slow: bool = False) -> Path:
     store = ArtifactStore(directory)
     store.write(AnomalyModel.NAME, anomaly_description(), anomaly_arrays())
+    if slow:
+        store.write(
+            AnomalyModel.SLOW_NAME, anomaly_description(version="test-slow"), anomaly_arrays()
+        )
     store.write(VerdictModel.NAME, verdict_description(), verdict_arrays())
     return directory
 
 
 def anomaly_model(directory: Path) -> AnomalyModel:
     return AnomalyModel.load(ArtifactStore(trained_directory(directory)).read(AnomalyModel.NAME))
+
+
+def slow_model(directory: Path) -> AnomalyModel:
+    store = ArtifactStore(trained_directory(directory, slow=True))
+    return AnomalyModel.load(store.read(AnomalyModel.SLOW_NAME))
 
 
 def verdict_model(directory: Path) -> VerdictModel:

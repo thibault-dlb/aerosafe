@@ -1,17 +1,21 @@
 /** What explains an anomaly score most; the codes of `R_FACTEUR_ANOMALIE`. */
 export type AnomalyFactor = "VERTICAL" | "SPEED" | "HEADING" | "PROFILE";
 
+export interface DetectionModelJson {
+  version: string;
+  algorithm: string;
+  data_from: string;
+  data_to: string;
+  windows: number;
+  metrics: ModelMetricsJson;
+}
+
 /** JSON of `GET /v1/anomalies/model`. */
 export interface AnomalyStatusJson {
   available: boolean;
-  model: {
-    version: string;
-    algorithm: string;
-    data_from: string;
-    data_to: string;
-    windows: number;
-    metrics: ModelMetricsJson;
-  } | null;
+  model: DetectionModelJson | null;
+  /** The model of the slow aircraft. */
+  slow_model?: DetectionModelJson | null;
   verdict_metrics: VerdictMetricsJson | null;
   threshold: number | null;
   rule_active: boolean;
@@ -22,6 +26,9 @@ export interface ModelMetricsJson {
   false_alarms_per_hour?: { model: number; rules_r3_r5: number };
   mean_detection?: { model: number; rules_r3_r5: number };
   detection?: DetectionJson[];
+  /** Of the model of the slow aircraft: share of ordinary windows that pass the threshold. */
+  windows_above?: number;
+  windows_above_with_the_airliner_model?: number;
 }
 
 export interface VerdictMetricsJson {
@@ -84,7 +91,7 @@ export interface ComparisonJson {
   }[];
 }
 
-/** The model that scores the traffic. */
+/** A model that scores the traffic. */
 export class DetectionModel {
   constructor(
     readonly version: string,
@@ -104,20 +111,29 @@ export class AnomalyStatus {
     readonly verdictMetrics: VerdictMetricsJson | null,
     readonly threshold: number | null,
     readonly ruleActive: boolean,
+    readonly slowModel: DetectionModel | null = null,
   ) {}
 
   static fromJson(json: AnomalyStatusJson): AnomalyStatus {
-    const model = json.model
-      ? new DetectionModel(
-          json.model.version,
-          json.model.algorithm,
-          new Date(json.model.data_from),
-          new Date(json.model.data_to),
-          json.model.windows,
-          json.model.metrics,
-        )
-      : null;
-    return new AnomalyStatus(json.available, model, json.verdict_metrics, json.threshold, json.rule_active);
+    const model = (given: DetectionModelJson | null | undefined) =>
+      given
+        ? new DetectionModel(
+            given.version,
+            given.algorithm,
+            new Date(given.data_from),
+            new Date(given.data_to),
+            given.windows,
+            given.metrics,
+          )
+        : null;
+    return new AnomalyStatus(
+      json.available,
+      model(json.model),
+      json.verdict_metrics,
+      json.threshold,
+      json.rule_active,
+      model(json.slow_model),
+    );
   }
 }
 

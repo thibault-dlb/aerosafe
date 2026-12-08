@@ -130,7 +130,9 @@ class Neural(Detector):
         top: int = 0,
         name: str | None = None,
         probabilistic: bool = False,
+        batch: int = 4096,
     ) -> None:
+        self.batch = batch
         self.hidden, self.latent, self.horizon = hidden, latent, horizon
         self.epochs, self.top, self.probabilistic = epochs, top, probabilistic
         kind = f"forecaster {horizon}" if horizon else f"autoencoder {latent}"
@@ -158,7 +160,7 @@ class Neural(Detector):
         sizes = [len(self.inputs), *self.hidden, self.latent, *self.hidden[::-1], outputs]
         self.network = mlp(sizes).to(DEVICE)
         optimiser = torch.optim.AdamW(self.network.parameters(), lr=2e-3, weight_decay=1e-5)
-        batch = 4096
+        batch = min(self.batch, len(table))
         schedule = torch.optim.lr_scheduler.OneCycleLR(
             optimiser, max_lr=3e-3, total_steps=self.epochs * (len(table) // batch)
         )

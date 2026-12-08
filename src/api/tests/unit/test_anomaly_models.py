@@ -209,9 +209,10 @@ def settings(directory: Path, enabled: bool = True) -> AnomalySettings:
 
 
 def test_the_module_loads_the_models_of_its_directory(tmp_path: Path) -> None:
-    loaded = AnomalyRuntime.load(settings(support.trained_directory(tmp_path)))
+    loaded = AnomalyRuntime.load(settings(support.trained_directory(tmp_path, slow=True)))
 
     assert loaded.model is not None and loaded.verdict is not None
+    assert loaded.slow is not None and loaded.slow.card.version == "test-slow"
     engine = loaded.engine(object())  # type: ignore[arg-type]
     assert engine._annotator is not None and engine._reviewer is not None
 
@@ -260,21 +261,30 @@ def test_the_rule_ia_compares_the_score_with_its_threshold() -> None:
 
 
 @pytest.mark.parametrize(
-    ("latest", "acceleration", "covered"),
+    ("latest", "acceleration", "fast"),
     [
         (220.0, 0.0, True),  # an airliner
         (60.0, 0.0, False),  # a light aircraft or a helicopter
         (70.0, -0.2, True),  # an airliner slowing down to land: 130 m/s five minutes ago
+        (70.0, -0.05, False),  # the same, long on its final approach
     ],
 )
-def test_only_the_aircraft_it_learnt_from_are_covered(
-    latest: float, acceleration: float, covered: bool
+def test_the_speed_tells_which_model_reads_a_window(
+    latest: float, acceleration: float, fast: bool
 ) -> None:
     window = windows()
     window.rates[0, 1] = acceleration
     window.context[0, 1] = latest
 
-    assert model().covers(window)[0] == covered
+    assert AnomalyModel.fast(window, 10)[0] == fast
+
+
+def test_an_absurd_speed_does_not_change_the_model() -> None:
+    window = windows()
+    window.context[0, 1] = 50.0
+    window.rates[0, 1, 3], window.rates[0, 1, 4] = 15.0, -15.0  # 50, then 200, then 50 m/s
+
+    assert not AnomalyModel.fast(window, 10)[0]
 
 
 def test_the_windows_of_a_level_track_are_ordinary() -> None:

@@ -9,7 +9,7 @@ class Frozen(BaseModel):
 
 
 class DetectionModelOut(Frozen):
-    """The model that scores the traffic."""
+    """A model that scores the traffic."""
 
     version: str
     algorithm: str
@@ -22,6 +22,9 @@ class DetectionModelOut(Frozen):
 class AnomalyStatusOut(Frozen):
     available: bool = Field(description="Whether a trained model is loaded")
     model: DetectionModelOut | None = None
+    slow_model: DetectionModelOut | None = Field(
+        default=None, description="Model of the slow aircraft (light aircraft, helicopters)"
+    )
     verdict_metrics: dict[str, Any] | None = Field(
         default=None, description="Results of the classifier of measurement errors"
     )

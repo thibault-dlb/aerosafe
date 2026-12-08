@@ -14,6 +14,7 @@ from schemas.anomaly import (
     FlightScoresOut,
     OverlapOut,
 )
+from services.anomaly.model import AnomalyModel
 from services.anomaly.runtime import AnomalyRuntime, runtime
 from services.anomaly.service import TOLERANCE, AnomalyService
 from services.replay.dependencies import Scope
@@ -39,25 +40,30 @@ Runtime = Annotated[AnomalyRuntime, Depends(get_runtime)]
 Supervisor = Annotated[CurrentUser, Depends(require_role(RoleCode.SUPERVISOR))]
 
 
-@router.get("/model", summary="Describe the anomaly model")
+def described(model: AnomalyModel | None) -> DetectionModelOut | None:
+    if model is None:
+        return None
+    card = model.card
+    return DetectionModelOut(
+        version=card.version,
+        algorithm=card.algorithm,
+        data_from=card.data_from,
+        data_to=card.data_to,
+        windows=card.windows,
+        metrics=card.metrics,
+    )
+
+
+@router.get("/model", summary="Describe the anomaly models")
 async def describe_model(
     service: Service, loaded: Runtime, _supervisor: Supervisor
 ) -> AnomalyStatusOut:
-    """The model in use, how it was trained and what was measured on it."""
+    """The models in use, how they were trained and what was measured on them."""
     threshold, active = await service.rule()
-    card = None if loaded.model is None else loaded.model.card
     return AnomalyStatusOut(
-        available=card is not None,
-        model=None
-        if card is None
-        else DetectionModelOut(
-            version=card.version,
-            algorithm=card.algorithm,
-            data_from=card.data_from,
-            data_to=card.data_to,
-            windows=card.windows,
-            metrics=card.metrics,
-        ),
+        available=loaded.model is not None,
+        model=described(loaded.model),
+        slow_model=described(loaded.slow),
         verdict_metrics=None if loaded.verdict is None else loaded.verdict.metrics,
         threshold=threshold,
         rule_active=active,

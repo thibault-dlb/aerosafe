@@ -12,6 +12,7 @@ const STATUS = {
     windows: 1500000,
     metrics: { detection: [{ kind: "turn", amount: 4, seconds: 60, model: 0.97, rules_r3_r5: 0 }] },
   },
+  slow_model: null,
   verdict_metrics: null,
   threshold: 99.9,
   rule_active: true,

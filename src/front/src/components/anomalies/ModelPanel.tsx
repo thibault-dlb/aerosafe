@@ -10,7 +10,7 @@ import styles from "./Anomalies.module.css";
 /** The model in use, how it was trained, and what was measured on flights it never saw. */
 export default function ModelPanel({ status }: { status: AnomalyStatus }) {
   const { t, language } = usePreferences();
-  const { model, verdictMetrics: verdict, threshold } = status;
+  const { model, slowModel: slow, verdictMetrics: verdict, threshold } = status;
   if (!model) return null;
 
   const { detection = [], mean_detection: mean, false_alarms_per_hour: alarms } = model.metrics;
@@ -92,6 +92,31 @@ export default function ModelPanel({ status }: { status: AnomalyStatus }) {
               )}
             </tbody>
           </Table>
+        </>
+      )}
+
+      {slow && (
+        <>
+          <h3 className={styles.subtitle}>{t("anomalies.model.slow")}</h3>
+          <p className={styles.verdict}>
+            {t("anomalies.model.slowData", {
+              windows: slow.windows.toLocaleString(language),
+              start: day(slow.dataFrom),
+              end: day(slow.dataTo),
+            })}
+          </p>
+          {slow.metrics.mean_detection &&
+            slow.metrics.windows_above !== undefined &&
+            slow.metrics.windows_above_with_the_airliner_model !== undefined && (
+              <p className={styles.verdict}>
+                {t("anomalies.model.slowResults", {
+                  above: ScoreScale.percent(slow.metrics.windows_above, language, 2),
+                  before: ScoreScale.percent(slow.metrics.windows_above_with_the_airliner_model, language),
+                  model: ScoreScale.percent(slow.metrics.mean_detection.model, language),
+                  rules: ScoreScale.percent(slow.metrics.mean_detection.rules_r3_r5, language),
+                })}
+              </p>
+            )}
         </>
       )}
 

@@ -8,6 +8,9 @@ It is made of one or more members, trained with `scripts/ai/` on windows of ordi
 
 Their errors are combined into one, then turned into a score from 0 to 100: the share of the
 ordinary windows, kept aside from the training, that are less unusual than this one.
+
+There are two such models: one learnt from airliners, one from slow aircraft. A score is always
+read against aircraft that fly alike.
 """
 
 from dataclasses import dataclass
@@ -130,8 +133,9 @@ class Extremes:
 
 class AnomalyModel:
     NAME = "anomaly"
-    # Ground speed, in metres per second, that an aircraft like those of the training data goes
-    # past: see `covers`.
+    # The model of the aircraft below `LEARNT_SPEED`.
+    SLOW_NAME = "anomaly_slow"
+    # Ground speed, in metres per second, from which a window belongs to the airliners' model.
     LEARNT_SPEED = 90.0
 
     def __init__(
@@ -154,19 +158,20 @@ class AnomalyModel:
         self._errors = calibration_errors
         self._levels = calibration_levels
 
-    def covers(self, windows: Windows) -> np.ndarray:
-        """Which windows are of an aircraft like those the model learnt from.
+    @classmethod
+    def fast(cls, windows: Windows, step_seconds: int) -> np.ndarray:
+        """Which windows are of an aircraft that flies like an airliner.
 
-        The training data only hold airliners: the ordinary flying of a light aircraft or of a
-        helicopter looks like nothing in them. Their speed tells them apart, as no type is known
-        in every source. A window is covered when a tenth of it or more is above `LEARNT_SPEED`,
-        which keeps an airliner slowing down to land.
+        The history only holds airliners: the ordinary flying of a light aircraft or of a
+        helicopter looks like nothing in it, and has its own model. The speed tells them apart,
+        as no type is known in every source: half of the window or more above `LEARNT_SPEED`.
+        The median, unlike a maximum, is not moved by the absurd speeds a source can start with.
         """
         # The speed at each step, going back from the latest one through the accelerations.
-        lost = np.cumsum(windows.rates[:, 1, ::-1], axis=1) * self.spec.step_seconds
+        lost = np.cumsum(windows.rates[:, 1, ::-1], axis=1) * step_seconds
         latest = windows.context[:, 1:2]
         speeds = np.concatenate([latest, latest - lost], axis=1)
-        return np.quantile(speeds, 0.9, axis=1) >= self.LEARNT_SPEED
+        return np.median(speeds, axis=1) >= cls.LEARNT_SPEED
 
     @classmethod
     def load(cls, artifact: Artifact) -> "AnomalyModel":

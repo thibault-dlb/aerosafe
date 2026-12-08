@@ -17,7 +17,13 @@ const MODEL = new DetectionModel("2026-12-07-10x30", "mean of two detectors", ne
   detection: [{ kind: "turn", amount: 4, seconds: 60, model: 0.97, rules_r3_r5: 0 }],
 });
 
-const STATUS = new AnomalyStatus(true, MODEL, { decided: 0.9, accuracy_when_decided: 0.99 }, 99.9, true);
+const SLOW = new DetectionModel("2026-12-08-slow-10x30", "mean of two detectors, slow aircraft", new Date("2026-12-07T00:00:00Z"), new Date("2026-12-08T00:00:00Z"), 120000, {
+  mean_detection: { model: 0.34, rules_r3_r5: 0.29 },
+  windows_above: 0.0005,
+  windows_above_with_the_airliner_model: 0.21,
+});
+
+const STATUS = new AnomalyStatus(true, MODEL, { decided: 0.9, accuracy_when_decided: 0.99 }, 99.9, true, SLOW);
 
 const COMPARISON = new Comparison(
   new Date(T0.getTime() - 86400_000),
@@ -73,6 +79,8 @@ describe("Anomalies", () => {
     expect(within(model).getByRole("row", { name: /Virage à 4 °\/s pendant 60 s 97\s?% 0\s?%/ })).toBeInTheDocument();
     expect(model).toHaveTextContent("mean of two detectors");
     expect(model).toHaveTextContent(/se prononce dans 90\s?% des cas/);
+    expect(model).toHaveTextContent(/0,05\s?% de leurs situations ordinaires dépassent le seuil, contre 21\s?%/);
+    expect(model).toHaveTextContent(/à nombre égal de fausses alertes : IA 34\s?%, règles R3 à R5 29\s?%/);
   });
 
   it("asks again for another period or on demand", async () => {

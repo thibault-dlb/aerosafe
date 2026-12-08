@@ -27,8 +27,10 @@ class AnomalyRuntime:
         model: AnomalyModel | None = None,
         verdict: VerdictModel | None = None,
         throttle: ScoringThrottle | None = None,
+        slow: AnomalyModel | None = None,
     ) -> None:
         self.model = model
+        self.slow = slow
         self.verdict = verdict
         self.throttle = throttle or ScoringThrottle()
 
@@ -39,18 +41,24 @@ class AnomalyRuntime:
             logger.info("AI module disabled")
             return cls(throttle=throttle)
         store = ArtifactStore(config.ANOMALY_MODEL_DIR)
-        return cls(cls._read(store, AnomalyModel), cls._read(store, VerdictModel), throttle)
+        return cls(
+            cls._read(store, AnomalyModel),
+            cls._read(store, VerdictModel),
+            throttle,
+            cls._read(store, AnomalyModel, AnomalyModel.SLOW_NAME),
+        )
 
     @staticmethod
-    def _read(store: ArtifactStore, kind: type[Model]) -> Model | None:
-        if not store.exists(kind.NAME):
-            logger.warning("AI module: no trained {} model in {}", kind.NAME, store.directory)
+    def _read(store: ArtifactStore, kind: type[Model], name: str | None = None) -> Model | None:
+        name = name or kind.NAME
+        if not store.exists(name):
+            logger.warning("AI module: no trained {} model in {}", name, store.directory)
             return None
         try:
-            return kind.load(store.read(kind.NAME))
+            return kind.load(store.read(name))
         except ArtifactError:
             # The rules R1 to R5 must keep working whatever happens to the model (NF-04).
-            logger.exception("AI module: the {} model cannot be loaded", kind.NAME)
+            logger.exception("AI module: the {} model cannot be loaded", name)
             return None
 
     def engine(self, session: AsyncSession) -> RulesEngine:
@@ -58,7 +66,7 @@ class AnomalyRuntime:
             session,
             annotator=None
             if self.model is None
-            else AnomalyScorer(session, self.model, self.throttle),
+            else AnomalyScorer(session, self.model, self.throttle, slow=self.slow),
             reviewer=None if self.verdict is None else AlertReviewer(session, self.verdict),
         )
 

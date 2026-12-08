@@ -122,6 +122,39 @@ async def test_a_slow_aircraft_is_left_alone_until_the_next_period(tmp_path: Pat
     assert not throttle.due(DataMode.ADSBFI, 1, NOW + 5 * SECOND)
 
 
+async def test_a_slow_aircraft_is_scored_by_the_model_of_the_slow_ones(tmp_path: Path) -> None:
+    slow = track(turn_rate=6.0)
+    slow.speed[:] = 55.0
+    session = MagicMock()
+    # A row for each of the two models, then the factors, then the scores.
+    session.execute = AsyncMock(
+        side_effect=[
+            result([]),
+            result([7]),
+            result([]),
+            result([9]),
+            result(FACTOR_ROWS),
+            result([]),
+        ]
+    )
+    reader = MagicMock()
+    reader.of_flights = AsyncMock(return_value={1: track(), 2: slow})
+    scoring = AnomalyScorer(
+        session,
+        support.anomaly_model(tmp_path),
+        ScoringThrottle(),
+        reader,
+        slow=support.slow_model(tmp_path),
+    )
+
+    calm, turning = await scoring.annotate([snapshot(1), snapshot(2)], DataMode.ADSBFI)
+
+    assert calm.anomaly is not None and turning.anomaly is not None
+    assert turning.anomaly.factor is Factor.HEADING
+    rows = session.execute.await_args_list[-1].args[1]
+    assert [(row["aircraft_id"], row["model_id"]) for row in rows] == [(1, 7), (2, 9)]
+
+
 async def test_nothing_is_read_when_no_aircraft_is_due(tmp_path: Path) -> None:
     throttle = ScoringThrottle(period_seconds=30)
     throttle.mark(DataMode.OPENSKY, 1, NOW - 10 * SECOND)
